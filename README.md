@@ -1,0 +1,130 @@
+# Warehouse ERP
+
+ERP for our warehouse, built with Next.js. The warehouse has three parts: **Grocery**, **Bright Idea** and **Raw Material**. On top of that there's full accounting (double entry), stock, buying and selling. There are three logins: admin, rep (staff on the floor) and executive (owner / management, view only).
+
+## Getting started
+
+```bash
+npm install
+npm run dev
+```
+
+Then open http://localhost:3000.
+
+Demo logins (the login page also has one-click buttons for these):
+
+- Admin: `admin@erp.com` / `admin123`
+- Rep: `rep@erp.com` / `rep123`
+- Executive: `exec@erp.com` / `exec123`
+
+## What's in it
+
+**Warehouse**
+
+Hover over Warehouse in the sidebar and a popup shows the three sections.
+
+- Grocery: inventory, shelf items, expiry, to order, backlog, suspicious activity (admin only), plus graphs.
+- Bright Idea: product, supplier, region and quantity. Shows a low stock alert when quantity drops below the minimum.
+- Raw Material: grain, pulses, vegetables and meat. Imports (arrival date, shelf life, quantity) and exports (shipment details, export date).
+
+**Accounting** (hover over Accounting in the sidebar)
+
+- Chart of Accounts (tree with balances), Sales Invoice (with GST), Payment Entry, Journal Entry (general entries).
+- Banking: bank accounts, bank statement lines, and bank reconciliation with auto-match.
+- Taxes: GST templates (5 / 12 / 18%, nil rated) and a GST summary report.
+- Budgeting: yearly budgets per section. Each budget either warns or blocks entries that go over it.
+- Reports: General Ledger, Trial Balance, Trial Balance for Party, Profit and Loss, Cash Flow, Balance Sheet, Consolidated Statement (all three sections side by side), Profitability Analysis, Accounts Receivable and Accounts Payable (with ageing).
+
+**Stock**
+
+- Stock dashboard, Stock Entry (receipt / issue / transfer), Stock Reconciliation, Delivery Note, Pick List, Landed Cost Voucher, Packing Slip.
+- Serial numbers and batches. Serial numbers are tracked unit by unit, and batches carry expiry dates; when no batch is picked, the oldest stock goes out first.
+- Reports: Stock Balance, Stock Ledger, Stock Projected Qty, Stock Ageing, Stock Analytics.
+
+**Buying**
+
+- Buying dashboard, Suppliers, Material Request, Supplier Quotation, Purchase Order, Purchase Receipt.
+- Reports: Purchase Analytics, Purchase Register, Supplier Quotation Comparison.
+
+**Selling**
+
+- Selling dashboard, Customers, Quotation, Sales Invoice, Delivery Note.
+- Reports: Sales Analytics, Sales Register.
+
+**Items**: Items, Item Groups and Price Lists (Standard Selling, Wholesale, Standard Buying).
+
+Documents follow Draft → Submitted → Cancelled. Submitting posts to the general ledger and the stock ledger, and cancelling reverses those entries. Each submitted document shows exactly what it posted. The **Create** button turns one document into the next:
+
+- Quotation → Delivery Note or Sales Invoice
+- Delivery Note → Sales Invoice, Pick List or Packing Slip
+- Sales Invoice → Payment
+- Material Request → Purchase Order, Supplier Quotation or Stock Entry
+- Purchase Receipt → Landed Cost Voucher or Payment
+
+**Admin side**
+
+- Dashboard with sales, purchases, stock value and alerts.
+- Approvals: big stock adjustments, write-offs and exports made by reps wait here until an admin approves them. The limits are set in Settings.
+- Rep performance, daily tasks, shift handover, users and settings.
+
+**Rep side** (mostly used on phones, so there's a bottom tab bar)
+
+- Scan, My tasks, Quick entry, Stock count, Shift handover, My performance.
+- Stock entries, delivery notes, pick lists, packing slips, material requests and purchase receipts. Reps can't see accounting.
+
+**Executive side** (view only)
+
+- A dashboard with revenue, profit, cash, stock value, receivables, payables and GST, plus charts by month and by section.
+- Headline reports only: P&L, Balance Sheet, Cash Flow, Consolidated, Profitability, Budget vs Actual, sales and purchase analytics, receivables, payables, stock and GST. Executives can't open or edit documents.
+
+## How the books stay right
+
+- Every stock change goes through `moveStock` (lib/erp/ledger.ts), which updates the section's quantity and writes a stock ledger line. The old warehouse screens use it too, so the stock ledger always matches what the Grocery / Bright Idea / Raw Material pages show.
+- Every accounting posting goes through `postGL`, which refuses anything where debits ≠ credits.
+- Sales and purchases recorded before the accounting module existed are turned into ledger entries on the fly, so the reports cover the whole year.
+- The Trial Balance and Balance Sheet show a "Balanced ✓" check.
+
+## Things to know
+
+- Data is saved in the browser (localStorage) for now, so every browser has its own copy. Settings → "Reset demo data" puts the sample data back.
+- Logins are only for demo, and passwords are stored as plain text. **Don't use this with real data yet.** The plan is Postgres + Prisma, with NextAuth for login.
+- The camera only works on https or localhost. To test on a phone over wifi, run `npx next dev --experimental-https`.
+- The financial year runs April to March.
+
+## Folders
+
+```
+app/
+  login/
+  [portal]/              admin, rep or executive: same pages, different access
+    m/[module]/          accounting, stock, buying, selling dashboards
+    app/[doctype]/       list of any document type
+    app/[doctype]/[id]/  form for any document ("new" for a new one)
+    report/[key]/        any report
+    accounting/chart/    chart of accounts
+    banking/             bank reconciliation
+    warehouse/           grocery, bright-idea, raw-material
+    approvals/ purchase-orders/ suppliers/ performance/
+    tasks/ scan/ quick/ count/ handover/ labels/
+    reports/ accounts/ users/ settings/
+components/
+  erp/                   link picker, executive dashboard
+lib/
+  types.ts               data types
+  seed.ts                sample data
+  store.tsx              app state + localStorage
+  actions.ts             warehouse stock actions + approvals
+  perf.ts                rep and supplier stats
+  erp/
+    ledger.ts            general ledger, stock ledger, balances, outstanding
+    doctypes.ts          every document type: fields, posting, cancelling
+    reports.ts           all reports
+    modules.ts           menus and who sees what
+    seed.ts, seedDocs.ts chart of accounts, masters and sample documents
+```
+
+## Scripts
+
+- `npm run dev`: start the dev server
+- `npm run build`: production build
+- `npm run format`: format the code with Prettier
