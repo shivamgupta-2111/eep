@@ -11,14 +11,14 @@ export function SupplierForm({ initial, onSave }: { initial: Supplier; onSave: (
   const set = <K extends keyof Supplier>(k: K, v: Supplier[K]) => setF((p) => ({ ...p, [k]: v }));
   return (
     <form
-      className="grid grid-cols-2 gap-3"
+      className="grid gap-3 sm:grid-cols-2"
       onSubmit={(e) => {
         e.preventDefault();
         if (!f.sections.length) return setErr("Pick at least one section");
         onSave(f);
       }}
     >
-      <div className="col-span-2">
+      <div className="sm:col-span-2">
         <Field label="Supplier name">
           <input className="input" required value={f.name} onChange={(e) => set("name", e.target.value)} />
         </Field>
@@ -44,7 +44,7 @@ export function SupplierForm({ initial, onSave }: { initial: Supplier; onSave: (
       <Field label="GSTIN">
         <input className="input" value={f.gstin} onChange={(e) => set("gstin", e.target.value)} />
       </Field>
-      <div className="col-span-2">
+      <div className="sm:col-span-2">
         <Field label="Address">
           <input className="input" value={f.address} onChange={(e) => set("address", e.target.value)} />
         </Field>
@@ -75,7 +75,7 @@ export function SupplierForm({ initial, onSave }: { initial: Supplier; onSave: (
           ))}
         </div>
       </div>
-      <div className="col-span-2">
+      <div className="sm:col-span-2">
         <Field label="Notes">
           <textarea
             className="input"
@@ -85,8 +85,8 @@ export function SupplierForm({ initial, onSave }: { initial: Supplier; onSave: (
           />
         </Field>
       </div>
-      {err && <p className="col-span-2 text-sm text-red-600">{err}</p>}
-      <div className="col-span-2 flex justify-end">
+      {err && <p className="sm:col-span-2 text-sm text-red-600">{err}</p>}
+      <div className="sm:col-span-2 flex justify-end">
         <button className="btn-primary">Save supplier</button>
       </div>
     </form>

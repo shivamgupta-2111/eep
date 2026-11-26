@@ -162,7 +162,7 @@ function Overview() {
         </Card>
         <Card title="Stock balance by product" subtitle="Imported − exported (kg)">
           <div className="max-h-[280px] overflow-y-auto">
-            <table className="min-w-full">
+            <table className="rtable min-w-full">
               <thead className="sticky top-0 bg-white">
                 <tr>
                   <th className="th pl-0">Product</th>
@@ -340,7 +340,7 @@ function ImportForm({ onSave }: { onSave: (i: RawImport) => void }) {
   });
   return (
     <form
-      className="grid grid-cols-2 gap-3"
+      className="grid gap-3 sm:grid-cols-2"
       onSubmit={(e) => {
         e.preventDefault();
         onSave(f);
@@ -412,7 +412,7 @@ function ImportForm({ onSave }: { onSave: (i: RawImport) => void }) {
           onChange={(e) => setF({ ...f, costPerKg: Number(e.target.value) })}
         />
       </Field>
-      <p className="col-span-2 text-xs text-slate-500">Expires on {fmtDate(rawExpiry(f))}</p>
+      <p className="sm:col-span-2 text-xs text-slate-500">Expires on {fmtDate(rawExpiry(f))}</p>
       <datalist id="rawprods">
         {[
           "Wheat",
@@ -431,7 +431,7 @@ function ImportForm({ onSave }: { onSave: (i: RawImport) => void }) {
           <option key={p} value={p} />
         ))}
       </datalist>
-      <div className="col-span-2 flex justify-end">
+      <div className="sm:col-span-2 flex justify-end">
         <button className="btn-primary">Save import</button>
       </div>
     </form>
@@ -602,7 +602,7 @@ function ExportForm({ onSave }: { onSave: (x: RawExport) => void }) {
 
   return (
     <form
-      className="grid grid-cols-2 gap-3"
+      className="grid gap-3 sm:grid-cols-2"
       onSubmit={(e) => {
         e.preventDefault();
         if (!over) onSave(f);
@@ -650,7 +650,7 @@ function ExportForm({ onSave }: { onSave: (x: RawExport) => void }) {
         />
       </Field>
       {over && (
-        <p className="col-span-2 text-xs text-red-600">
+        <p className="sm:col-span-2 text-xs text-red-600">
           Only {fmtNum(available)} kg of {f.product} in stock.
         </p>
       )}
@@ -703,7 +703,7 @@ function ExportForm({ onSave }: { onSave: (x: RawExport) => void }) {
           ))}
         </select>
       </Field>
-      <div className="col-span-2 flex justify-end">
+      <div className="sm:col-span-2 flex justify-end">
         <button className="btn-primary" disabled={over || !stock.length}>
           Save shipment
         </button>

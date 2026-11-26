@@ -15,7 +15,7 @@ export default function SettingsPage() {
       <PageHeader title="Settings" subtitle="Firm details and alert thresholds" />
       <Card title="Firm">
         <form
-          className="grid grid-cols-2 gap-3"
+          className="grid gap-3 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
             update((d) => {
@@ -30,7 +30,7 @@ export default function SettingsPage() {
             setTimeout(() => setSaved(false), 2000);
           }}
         >
-          <div className="col-span-2">
+          <div className="sm:col-span-2">
             <Field label="Firm name">
               <input
                 className="input"
@@ -55,7 +55,7 @@ export default function SettingsPage() {
               onChange={(e) => setF({ ...f, expiryWarningDays: Number(e.target.value) })}
             />
           </Field>
-          <div className="col-span-2 flex items-center justify-end gap-3">
+          <div className="sm:col-span-2 flex items-center justify-end gap-3">
             {saved && <span className="text-sm text-emerald-700">Saved</span>}
             <button className="btn-primary">Save settings</button>
           </div>

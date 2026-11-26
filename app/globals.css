@@ -81,3 +81,128 @@ body {
 .sidebar-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.3);
 }
+
+/* ---------- phones: tables turn into cards ----------
+   any <table class="rtable"> gets labelled cells (see components/AutoLabels.tsx) */
+@media (max-width: 639px) {
+  .rtable thead {
+    display: none;
+  }
+  .rtable,
+  .rtable tbody {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+  }
+  .rtable tr {
+    display: block;
+    padding: 12px 16px;
+    border-bottom: 1px solid #eef1f4;
+  }
+  .rtable tr:last-child {
+    border-bottom: 0;
+  }
+  .rtable td {
+    display: flow-root;
+    padding: 3px 0 !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    white-space: normal !important;
+    text-align: right !important;
+    overflow-wrap: anywhere;
+  }
+  .rtable td::before {
+    content: attr(data-label);
+    float: left;
+    max-width: 45%;
+    margin-right: 12px;
+    padding-top: 2px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #64748b;
+  }
+  .rtable td[data-label=""]::before {
+    content: none;
+  }
+  .rtable td:not(:first-child) > .flex {
+    justify-content: flex-end;
+  }
+  .rtable.stack td > .flex {
+    justify-content: flex-start;
+  }
+
+  /* first cell is the card's title */
+  .rtable td:first-child {
+    text-align: left !important;
+    font-weight: 600;
+    color: #0f1720;
+  }
+  .rtable td:first-child::before {
+    content: none;
+  }
+  .rtable td:empty {
+    display: none;
+  }
+
+  /* editable child tables: label above, input full width */
+  .rtable.stack tr {
+    position: relative;
+    padding-top: 14px;
+  }
+  .rtable.stack td {
+    display: block;
+    text-align: left !important;
+    padding: 4px 0 !important;
+  }
+  .rtable.stack td::before {
+    display: block;
+    float: none;
+    max-width: none;
+    margin-bottom: 4px;
+  }
+  .rtable.stack td:first-child::before {
+    content: "Row ";
+    display: inline;
+    font-size: inherit;
+    text-transform: none;
+    letter-spacing: 0;
+    color: inherit;
+  }
+  .rtable.stack td[data-label=""] {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    width: auto;
+  }
+
+  /* reports keep the table, with the first column pinned */
+  .pin-first {
+    --indent-step: 10px;
+  }
+  .pin-first .td,
+  .pin-first .th {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .pin-first td:first-child,
+  .pin-first th:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    min-width: 150px !important;
+    max-width: 52vw;
+    white-space: normal;
+    box-shadow: 1px 0 0 #e2e8f0;
+    background: #fff;
+  }
+  .pin-first td:first-child button {
+    text-align: left;
+  }
+  .pin-first th:first-child {
+    background: #f8fafc;
+    z-index: 2;
+  }
+}

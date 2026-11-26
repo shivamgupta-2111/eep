@@ -205,7 +205,7 @@ export default function StockCountPage() {
         >
           {viewing && (
             <div className="max-h-[60vh] overflow-y-auto">
-              <table className="min-w-full">
+              <table className="rtable stack min-w-full">
                 <thead>
                   <tr>
                     <th className="th pl-0">Item</th>

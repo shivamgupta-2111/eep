@@ -234,7 +234,11 @@ function MenuFlyout({
   return (
     <div
       className="rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 shadow-2xl"
-      style={{ width: `min(92vw, ${Math.max(1, groups.length) * 215 + 40}px)` }}
+      style={{
+        width: `min(calc(100vw - 280px), ${Math.max(1, groups.length) * 215 + 40}px)`,
+        maxHeight: "calc(100vh - 24px)",
+        overflowY: "auto",
+      }}
     >
       <div className="flex items-center justify-between px-1 pb-3">
         <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{title}</p>
@@ -248,7 +252,7 @@ function MenuFlyout({
           </Link>
         )}
       </div>
-      <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${groups.length}, minmax(0, 1fr))` }}>
+      <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(175px, 1fr))" }}>
         {groups.map((g) => (
           <div key={g.title}>
             {groups.length > 1 && (

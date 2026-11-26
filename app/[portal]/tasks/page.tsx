@@ -350,7 +350,7 @@ function AddTask({ onClose }: { onClose: () => void }) {
             placeholder="e.g. Count the dairy fridge"
           />
         </Field>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Type">
             <select
               className="input"

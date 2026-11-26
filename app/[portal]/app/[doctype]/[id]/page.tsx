@@ -469,7 +469,7 @@ export default function DocFormPage() {
               <span className="text-xs text-slate-500">{rows.length} row(s)</span>
             </div>
             <div className="overflow-x-auto">
-              <table className="min-w-full">
+              <table className="rtable stack min-w-full">
                 <thead className="bg-slate-50">
                   <tr>
                     <th className="th w-10">#</th>
@@ -541,59 +541,63 @@ export default function DocFormPage() {
       {!isNew && <Connections d={data} rec={saved!} portal={portal} />}
 
       {(gl.length > 0 || sle.length > 0) && (
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid gap-5 xl:grid-cols-2">
           {gl.length > 0 && (
             <Card title="Accounting entries" subtitle="What this document posted to the general ledger">
-              <table className="min-w-full text-sm">
-                <thead>
-                  <tr>
-                    <th className="th pl-0">Account</th>
-                    <th className="th text-right">Debit</th>
-                    <th className="th text-right">Credit</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {gl.map((e) => (
-                    <tr key={e.id}>
-                      <td className="td pl-0">
-                        {accountName(data, e.account)}
-                        {e.party && <span className="block text-xs text-slate-500">{e.party}</span>}
-                      </td>
-                      <td className="td text-right tabular-nums">{e.debit ? money(e.debit) : ""}</td>
-                      <td className="td text-right tabular-nums">{e.credit ? money(e.credit) : ""}</td>
+              <div className="overflow-x-auto">
+                <table className="rtable min-w-full text-sm">
+                  <thead>
+                    <tr>
+                      <th className="th pl-0">Account</th>
+                      <th className="th text-right">Debit</th>
+                      <th className="th text-right">Credit</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {gl.map((e) => (
+                      <tr key={e.id}>
+                        <td className="td pl-0">
+                          {accountName(data, e.account)}
+                          {e.party && <span className="block text-xs text-slate-500">{e.party}</span>}
+                        </td>
+                        <td className="td text-right tabular-nums">{e.debit ? money(e.debit) : ""}</td>
+                        <td className="td text-right tabular-nums">{e.credit ? money(e.credit) : ""}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </Card>
           )}
           {sle.length > 0 && (
             <Card title="Stock entries" subtitle="What this document moved in the stock ledger">
-              <table className="min-w-full text-sm">
-                <thead>
-                  <tr>
-                    <th className="th pl-0">Item</th>
-                    <th className="th">Warehouse</th>
-                    <th className="th text-right">Qty</th>
-                    <th className="th text-right">Rate</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {sle.map((e) => (
-                    <tr key={e.id}>
-                      <td className="td pl-0">{item(data, e.itemCode)?.itemName ?? e.itemCode}</td>
-                      <td className="td">{whName(data, e.warehouse)}</td>
-                      <td
-                        className={`td text-right tabular-nums ${e.qty < 0 ? "text-red-700" : "text-emerald-700"}`}
-                      >
-                        {e.qty > 0 ? "+" : ""}
-                        {e.qty}
-                      </td>
-                      <td className="td text-right tabular-nums">{money(e.rate)}</td>
+              <div className="overflow-x-auto">
+                <table className="rtable min-w-full text-sm">
+                  <thead>
+                    <tr>
+                      <th className="th pl-0">Item</th>
+                      <th className="th">Warehouse</th>
+                      <th className="th text-right">Qty</th>
+                      <th className="th text-right">Rate</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {sle.map((e) => (
+                      <tr key={e.id}>
+                        <td className="td pl-0">{item(data, e.itemCode)?.itemName ?? e.itemCode}</td>
+                        <td className="td">{whName(data, e.warehouse)}</td>
+                        <td
+                          className={`td text-right tabular-nums ${e.qty < 0 ? "text-red-700" : "text-emerald-700"}`}
+                        >
+                          {e.qty > 0 ? "+" : ""}
+                          {e.qty}
+                        </td>
+                        <td className="td text-right tabular-nums">{money(e.rate)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </Card>
           )}
         </div>

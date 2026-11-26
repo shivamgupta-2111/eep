@@ -285,7 +285,7 @@ export default function ReportPage() {
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="min-w-full">
+          <table className="pin-first min-w-full">
             <thead className="sticky top-0 bg-slate-50">
               <tr>
                 {r.columns.map((c) => (
@@ -311,7 +311,11 @@ export default function ReportPage() {
                       <td
                         key={c.key}
                         className={`td ${num ? "text-right tabular-nums" : ""} ${row._bold ? "font-semibold text-slate-900" : ""} ${num && Number(v) < 0 ? "text-red-700" : ""}`}
-                        style={ci === 0 && row._indent ? { paddingLeft: 16 + row._indent * 20 } : undefined}
+                        style={
+                          ci === 0 && row._indent
+                            ? { paddingLeft: `calc(16px + ${row._indent} * var(--indent-step, 20px))` }
+                            : undefined
+                        }
                       >
                         {href ? (
                           <Link href={href} className="text-sky-700 hover:underline">

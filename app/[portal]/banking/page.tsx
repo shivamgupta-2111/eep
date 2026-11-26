@@ -171,7 +171,7 @@ export default function Banking() {
           subtitle={`Since ${fmtDate(view.from)}, when statement lines start`}
         >
           <div className="max-h-[520px] overflow-y-auto">
-            <table className="min-w-full text-sm">
+            <table className="rtable min-w-full text-sm">
               <thead className="sticky top-0 bg-white">
                 <tr>
                   <th className="th pl-0">Date</th>

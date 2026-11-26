@@ -283,7 +283,7 @@ function CreatePO({ onClose }: { onClose: () => void }) {
   return (
     <Modal open onClose={onClose} title="New purchase order">
       <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Supplier">
             <select
               className="input"

@@ -205,7 +205,7 @@ function EntryForm({ onSave }: { onSave: (t: Transaction) => void }) {
   });
   return (
     <form
-      className="grid grid-cols-2 gap-3"
+      className="grid gap-3 sm:grid-cols-2"
       onSubmit={(e) => {
         e.preventDefault();
         onSave(f);
@@ -234,7 +234,7 @@ function EntryForm({ onSave }: { onSave: (t: Transaction) => void }) {
           <option value="raw-material">Raw Material</option>
         </select>
       </Field>
-      <div className="col-span-2">
+      <div className="sm:col-span-2">
         <Field label="Description">
           <input
             className="input"
@@ -269,7 +269,7 @@ function EntryForm({ onSave }: { onSave: (t: Transaction) => void }) {
         <input type="checkbox" checked={f.paid} onChange={(e) => setF({ ...f, paid: e.target.checked })} />
         Already paid / received
       </label>
-      <div className="col-span-2 flex justify-end">
+      <div className="sm:col-span-2 flex justify-end">
         <button className="btn-primary">Save entry</button>
       </div>
     </form>

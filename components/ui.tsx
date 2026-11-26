@@ -54,7 +54,9 @@ export function StatCard({
         <p className="text-sm text-slate-500">{label}</p>
         {icon && <span className={`rounded-lg p-1.5 ${toneCls}`}>{icon}</span>}
       </div>
-      <p className="mt-2 text-2xl font-semibold tabular-nums text-slate-900">{value}</p>
+      <p className="mt-2 break-words text-xl font-semibold tabular-nums text-slate-900 sm:text-2xl">
+        {value}
+      </p>
       {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
     </div>
   );
@@ -100,12 +102,12 @@ export function TabButtons<T extends string>({
   onChange: (t: T) => void;
 }) {
   return (
-    <div className="no-print inline-flex rounded-lg border border-slate-200 bg-white p-1">
+    <div className="no-print inline-flex max-w-full overflow-x-auto rounded-lg border border-slate-200 bg-white p-1">
       {tabs.map((t) => (
         <button
           key={t.id}
           onClick={() => onChange(t.id)}
-          className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
+          className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition ${
             active === t.id ? "bg-ink-900 text-white" : "text-slate-600 hover:bg-slate-100"
           }`}
         >
@@ -137,10 +139,10 @@ export function Modal({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 pt-[10vh]"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-2 pt-4 sm:p-4 sm:pt-[10vh]"
       onClick={onClose}
     >
-      <div className="card w-full max-w-lg p-5" onClick={(e) => e.stopPropagation()}>
+      <div className="card w-full max-w-lg p-4 sm:p-5" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{title}</h2>
           <button
@@ -195,7 +197,7 @@ export function Table({
   return (
     <div className="card overflow-hidden">
       <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-200">
+        <table className="rtable min-w-full divide-y divide-slate-200">
           <thead className="bg-slate-50">{head}</thead>
           <tbody className="divide-y divide-slate-100">{children}</tbody>
         </table>

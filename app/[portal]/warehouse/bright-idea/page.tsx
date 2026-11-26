@@ -323,13 +323,13 @@ function ProductForm({ initial, onSave }: { initial: BrightProduct; onSave: (p: 
   const [f, setF] = useState(initial);
   return (
     <form
-      className="grid grid-cols-2 gap-3"
+      className="grid gap-3 sm:grid-cols-2"
       onSubmit={(e) => {
         e.preventDefault();
         onSave(f);
       }}
     >
-      <div className="col-span-2">
+      <div className="sm:col-span-2">
         <Field label="Product name">
           <input
             className="input"
@@ -388,7 +388,7 @@ function ProductForm({ initial, onSave }: { initial: BrightProduct; onSave: (p: 
           onChange={(e) => setF({ ...f, barcode: e.target.value })}
         />
       </Field>
-      <div className="col-span-2 flex justify-end">
+      <div className="sm:col-span-2 flex justify-end">
         <button className="btn-primary">Save product</button>
       </div>
     </form>

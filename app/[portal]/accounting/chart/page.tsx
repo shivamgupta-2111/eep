@@ -111,8 +111,8 @@ export default function ChartOfAccounts() {
           </>
         }
       />
-      <div className="card overflow-hidden">
-        <table className="min-w-full">
+      <div className="card overflow-x-auto">
+        <table className="pin-first min-w-full">
           <thead className="bg-slate-50">
             <tr>
               <th className="th">Account</th>
@@ -124,7 +124,10 @@ export default function ChartOfAccounts() {
           <tbody className="divide-y divide-slate-100">
             {rows.map(({ a, depth }) => (
               <tr key={a.id} className="hover:bg-slate-50">
-                <td className="td" style={{ paddingLeft: 16 + depth * 22 }}>
+                <td
+                  className="td"
+                  style={{ paddingLeft: `calc(16px + ${depth} * var(--indent-step, 22px))` }}
+                >
                   {a.isGroup ? (
                     <button
                       className="flex items-center gap-1.5 font-semibold text-slate-900"
@@ -158,7 +161,7 @@ export default function ChartOfAccounts() {
       <Modal open={!!adding} onClose={() => setAdding(null)} title="New account">
         {adding && (
           <form
-            className="grid grid-cols-2 gap-3"
+            className="grid gap-3 sm:grid-cols-2"
             onSubmit={(e) => {
               e.preventDefault();
               const parent = data.erp.accounts.find((a) => a.id === adding.parent);
@@ -180,7 +183,7 @@ export default function ChartOfAccounts() {
               setErr("");
             }}
           >
-            <div className="col-span-2">
+            <div className="sm:col-span-2">
               <Field label="Account name">
                 <input
                   className="input"
@@ -234,8 +237,8 @@ export default function ChartOfAccounts() {
               />
               Group (has sub-accounts)
             </label>
-            {err && <p className="col-span-2 text-sm text-red-600">{err}</p>}
-            <div className="col-span-2 flex justify-end">
+            {err && <p className="sm:col-span-2 text-sm text-red-600">{err}</p>}
+            <div className="sm:col-span-2 flex justify-end">
               <button className="btn-primary">Add account</button>
             </div>
           </form>

@@ -190,9 +190,9 @@ function ItemForm({ initial, onSave }: { initial: GroceryItem; onSave: (g: Groce
         e.preventDefault();
         onSave(f);
       }}
-      className="grid grid-cols-2 gap-3"
+      className="grid gap-3 sm:grid-cols-2"
     >
-      <div className="col-span-2">
+      <div className="sm:col-span-2">
         <Field label="Product name">
           <input className="input" required value={f.name} onChange={(e) => set("name", e.target.value)} />
         </Field>
@@ -262,7 +262,7 @@ function ItemForm({ initial, onSave }: { initial: GroceryItem; onSave: (g: Groce
           <option key={c} value={c} />
         ))}
       </datalist>
-      <div className="col-span-2 mt-2 flex justify-end">
+      <div className="sm:col-span-2 mt-2 flex justify-end">
         <button className="btn-primary">Save item</button>
       </div>
     </form>
@@ -678,7 +678,7 @@ function Expiry() {
             <p className="text-sm text-slate-500">None.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="min-w-full">
+              <table className="rtable min-w-full">
                 <thead>
                   <tr>
                     <th className="th pl-0">Item</th>
@@ -802,7 +802,7 @@ function ToOrder() {
       )}
       <Card title="Needs ordering" subtitle="Total stock is at or below the re-order level">
         <div className="overflow-x-auto">
-          <table className="min-w-full">
+          <table className="rtable min-w-full">
             <thead>
               <tr>
                 <th className="th pl-0">Item</th>
@@ -991,7 +991,7 @@ function Backlog() {
               ))}
             </select>
           </Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Quantity">
               <input
                 className="input"

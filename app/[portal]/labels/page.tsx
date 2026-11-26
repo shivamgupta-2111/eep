@@ -56,7 +56,7 @@ export default function Labels() {
           </>
         }
       />
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 print:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 print:grid-cols-4">
         {items.map((i) => (
           <div
             key={i.id}
