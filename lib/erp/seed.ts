@@ -76,6 +76,8 @@ const ACCOUNTS: A[] = [
   ["bank-charges", "Bank Charges", "5270", "indirect-expenses", false, "Expense", "Expense Account"],
   ["depreciation", "Depreciation", "5280", "indirect-expenses", false, "Expense", "Expense Account"],
   ["interest", "Interest on Loan", "5290", "indirect-expenses", false, "Expense", "Expense Account"],
+  ["round-off", "Round Off", "5295", "indirect-expenses", false, "Expense", "Round Off"],
+  ["cash-short", "Cash Over / Short", "5296", "indirect-expenses", false, "Expense", "Expense Account"],
 ];
 
 export const FY_START = (() => {

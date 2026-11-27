@@ -44,7 +44,9 @@ export type LinkTarget =
   | "purchase-order"
   | "delivery-note-draft"
   | "purchase-receipt"
-  | "material-request";
+  | "material-request"
+  | "pos-profile"
+  | "pos-opening";
 
 export interface Field {
   key: string;
@@ -2359,6 +2361,635 @@ const BANK_TRANSACTION: DocType = {
   edit: ["admin"],
 };
 
+/* ---------- point of sale ---------- */
+
+export const POS_MODES = ["Cash", "UPI", "Card"] as const;
+
+/** GST % for an item: its own group, else the parent group */
+export function gstOf(d: ErpData, code: string): number {
+  const it = item(d, code);
+  let g = it ? getRec(d, "item-group", it.itemGroup) : undefined;
+  for (let i = 0; g && i < 4; i++) {
+    if (typeof g.taxRate === "number") return g.taxRate;
+    g = g.parent ? getRec(d, "item-group", g.parent) : undefined;
+  }
+  return 0;
+}
+
+const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
+const isCash = (p: Row) => p.mode === "Cash" || p.account === "cash";
+
+/* shelf prices are MRP, so GST is already inside them */
+function computePOS(d: ErpData, r: Rec) {
+  r.rows ??= [];
+  r.payments ??= [];
+  const addPct = clamp(Number(r.additionalDiscountPct) || 0, 0, 100);
+  r.additionalDiscountPct = addPct;
+  let gross = 0;
+  let net = 0;
+  let tax = 0;
+  const byRate = new Map<number, number>();
+  for (const row of r.rows) {
+    row.qty = Number(row.qty) || 0;
+    row.rate = Number(row.rate) || 0;
+    row.discountPct = clamp(Number(row.discountPct) || 0, 0, 100);
+    if (row.gstRate === undefined || row.gstRate === "") row.gstRate = gstOf(d, row.itemCode);
+    row.gstRate = Number(row.gstRate) || 0;
+    const lineGross = round2(row.qty * row.rate);
+    row.amount = round2(lineGross * (1 - row.discountPct / 100));
+    const after = round2(row.amount * (1 - addPct / 100));
+    row.netAmount = round2(after / (1 + row.gstRate / 100));
+    row.taxAmount = round2(after - row.netAmount);
+    gross += lineGross;
+    net += row.netAmount;
+    tax += row.taxAmount;
+    if (row.taxAmount) byRate.set(row.gstRate, (byRate.get(row.gstRate) ?? 0) + row.taxAmount);
+  }
+  r.totalQty = r.rows.reduce((s, x) => s + x.qty, 0);
+  r.grossTotal = round2(gross);
+  r.netTotal = round2(net);
+  r.totalTaxes = round2(tax);
+  r.grandTotal = round2(net + tax);
+  r.discountAmount = round2(gross - r.grandTotal);
+  r.taxes = [...byRate.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .flatMap(([rate, amt]) => {
+      const half = round2(amt / 2);
+      return [
+        { account: "out-cgst", description: `CGST ${rate / 2}%`, rate: rate / 2, amount: half },
+        { account: "out-sgst", description: `SGST ${rate / 2}%`, rate: rate / 2, amount: round2(amt - half) },
+      ];
+    });
+  r.roundedTotal = Math.round(r.grandTotal);
+  r.roundingAdjustment = round2(r.roundedTotal - r.grandTotal);
+  for (const p of r.payments) p.amount = round2(Number(p.amount) || 0);
+  r.paidAmount = round2(r.payments.reduce((s: number, p: Row) => s + p.amount, 0));
+  const cashPaid = r.payments.filter(isCash).reduce((s: number, p: Row) => s + p.amount, 0);
+  r.changeAmount = round2(clamp(r.paidAmount - r.roundedTotal, 0, cashPaid));
+  r.outstandingAmount = round2(Math.max(0, r.roundedTotal - (r.paidAmount - r.changeAmount)));
+}
+
+/** how many of each original row have already come back */
+function returnedSoFar(d: ErpData, against: string, exceptId?: string) {
+  const m = new Map<string, number>();
+  for (const x of recs(d, "pos-invoice"))
+    if (x.isReturn && x.returnAgainst === against && x.docstatus === 1 && x.id !== exceptId)
+      for (const row of x.rows ?? []) m.set(row.itemCode, (m.get(row.itemCode) ?? 0) + row.qty);
+  return m;
+}
+
+function validatePOS(d: ErpData, r: Rec): string | null {
+  const e = needRows(r);
+  if (e) return e;
+  if (!r.customer) return "Pick a customer";
+  const prof = getRec(d, "pos-profile", r.posProfile);
+  if (!prof) return "Pick a POS profile";
+  if (r.paidAmount - r.changeAmount > r.roundedTotal + 0.001) {
+    const cash = r.payments.filter(isCash).reduce((s: number, p: Row) => s + p.amount, 0);
+    if (!cash) return "Only cash can be given back as change";
+    return "More was paid than the bill";
+  }
+  if (r.isReturn) {
+    const orig = getRec(d, "pos-invoice", r.returnAgainst);
+    if (!orig || orig.docstatus !== 1 || orig.isReturn) return "Pick the original bill to return against";
+    const back = returnedSoFar(d, orig.name, r.id);
+    for (const row of r.rows!) {
+      const sold = (orig.rows ?? [])
+        .filter((x) => x.itemCode === row.itemCode)
+        .reduce((s, x) => s + x.qty, 0);
+      const left = sold - (back.get(row.itemCode) ?? 0);
+      if (row.qty > left) return `${row.itemName ?? row.itemCode}: only ${left} can still be returned`;
+    }
+    if (r.outstandingAmount > 0.001) return `Refund the full ₹${r.roundedTotal.toLocaleString("en-IN")}`;
+  } else if (r.outstandingAmount > 0.001) {
+    if (r.customer === "Walk-in Customer" || !prof.allowCredit || !getRec(d, "customer", r.customer))
+      return `Collect the full ₹${r.roundedTotal.toLocaleString("en-IN")} (₹${r.outstandingAmount.toLocaleString("en-IN")} still due)`;
+  }
+  return null;
+}
+
+type GLLine = Parameters<typeof postGL>[1][number];
+
+function posGL(d: ErpData, r: Rec): GLLine[] {
+  const sign = r.isReturn ? -1 : 1;
+  const base = { date: r.postingDate, voucherType: "POS Invoice", voucherNo: r.name };
+  const out: GLLine[] = [];
+  // positive = debit, negative = credit (before the return flip)
+  const line = (account: string, amt: number, costCenter: string, extra: Partial<GLLine> = {}) => {
+    const v = round2(amt * sign);
+    if (!v) return;
+    out.push({ ...base, account, debit: v > 0 ? v : 0, credit: v < 0 ? -v : 0, costCenter, ...extra });
+  };
+  for (const p of r.payments ?? []) line(p.account, p.amount - (isCash(p) ? r.changeAmount : 0), CC.general);
+  if (r.outstandingAmount > 0)
+    line("debtors", r.outstandingAmount, CC.general, {
+      partyType: "Customer",
+      party: r.customer,
+      againstVoucher: r.name,
+    });
+  const bySec = new Map<Section, number>();
+  for (const row of r.rows!) {
+    const sec = sectionOfItem(d, row.itemCode);
+    bySec.set(sec, (bySec.get(sec) ?? 0) + row.netAmount);
+  }
+  for (const [sec, amt] of bySec) line(SALES_ACC[sec], -amt, CC[sec]);
+  for (const t of r.taxes ?? []) line(t.account, -t.amount, CC.general);
+  line("round-off", -r.roundingAdjustment, CC.general);
+  for (const e of cogsGL(d, r, "POS Invoice")) {
+    const v = round2((e.debit - e.credit) * sign);
+    if (v) out.push({ ...e, debit: v > 0 ? v : 0, credit: v < 0 ? -v : 0 });
+  }
+  return out;
+}
+
+const POS_INVOICE: DocType = {
+  key: "pos-invoice",
+  label: "POS Invoice",
+  plural: "POS Invoices",
+  module: "Selling",
+  prefix: "POS",
+  submittable: true,
+  description: "A counter bill from the point of sale. Prices include GST; paid by cash, UPI or card.",
+  title: (r) => (r.isReturn ? `Return · ${r.customer || ""}` : r.customer || "Counter sale"),
+  rateSource: "selling",
+  fields: [
+    f("customer", "Customer", "link", { link: "customer", required: true }),
+    f("posProfile", "POS profile", "link", { link: "pos-profile", required: true }),
+    f("postingDate", "Date", "date", { required: true }),
+    f("postingTime", "Time", "readonly"),
+    f("cashier", "Cashier", "readonly"),
+    f("openingEntry", "Shift", "readonly"),
+    f("additionalDiscountPct", "Bill discount %", "number"),
+    f("returnAgainst", "Return against", "readonly", { hidden: (r) => !r.isReturn }),
+    f("remarks", "Remarks", "textarea", { wide: true }),
+  ],
+  tables: [
+    {
+      key: "rows",
+      label: "Items",
+      fields: [
+        f("itemCode", "Item", "link", { link: "item", width: 220 }),
+        f("itemName", "Item name", "readonly", { width: 200 }),
+        f("qty", "Qty", "number", { width: 80 }),
+        f("rate", "MRP", "currency", { width: 100 }),
+        f("discountPct", "Disc %", "number", { width: 80 }),
+        f("amount", "Amount", "readonly", { width: 110 }),
+        f("gstRate", "GST %", "readonly", { width: 70 }),
+        f("warehouse", "Warehouse", "link", { link: "warehouse", width: 180 }),
+        f("serialNos", "Serial nos", "text", { width: 180 }),
+      ],
+    },
+    {
+      key: "payments",
+      label: "Payments",
+      fields: [
+        f("mode", "Mode", "select", { options: [...POS_MODES], width: 120 }),
+        f("account", "Account", "link", { link: "bank-gl", width: 200 }),
+        f("amount", "Amount", "currency", { width: 130 }),
+        f("reference", "Reference", "text", { width: 160 }),
+      ],
+    },
+  ],
+  list: [
+    { key: "customer", label: "Customer" },
+    { key: "cashier", label: "Cashier" },
+    { key: "postingDate", label: "Date", date: true },
+    { key: "roundedTotal", label: "Total", money: true },
+  ],
+  defaults: (d, u) => {
+    const prof = recs(d, "pos-profile").find((p) => !p.disabled);
+    return {
+      postingDate: today_(),
+      postingTime: new Date().toTimeString().slice(0, 5),
+      cashier: u.name,
+      posProfile: prof?.name ?? "",
+      customer: prof?.customer ?? "Walk-in Customer",
+      priceList: prof?.priceList ?? "Standard Selling",
+      additionalDiscountPct: 0,
+      isReturn: false,
+      payments: [],
+    };
+  },
+  compute: (d, r) => {
+    const prof = getRec(d, "pos-profile", r.posProfile);
+    if (prof) {
+      r.priceList = prof.priceList;
+      for (const row of r.rows ?? []) row.warehouse ||= prof.warehouse;
+    }
+    computePOS(d, r);
+  },
+  validate: validatePOS,
+  onSubmit: (d, r) => {
+    if (r.openingEntry) {
+      const oe = getRec(d, "pos-opening-entry", r.openingEntry);
+      if (!oe || oe.status !== "Open") return "That shift is already closed";
+    }
+    if (!r.isReturn) {
+      const c = stockOut(d, r, "POS Invoice", r.customer);
+      if (typeof c === "string") return c;
+    } else {
+      const orig = getRec(d, "pos-invoice", r.returnAgainst)!;
+      for (const row of r.rows!) {
+        const o = orig.rows!.find((x) => x.itemCode === row.itemCode)!;
+        row.costRate = o.costRate ?? item(d, row.itemCode)?.valuationRate ?? 0;
+        let serials = serialList(row.serialNos);
+        if (item(d, row.itemCode)?.hasSerial && !serials.length) {
+          serials = serialList(o.serialNos)
+            .filter((s) => recs(d, "serial-no").find((x) => x.name === s)?.status !== "Active")
+            .slice(0, row.qty);
+          row.serialNos = serials.join(", ");
+        }
+        const err = moveStock(d, {
+          itemCode: row.itemCode,
+          warehouse: row.warehouse,
+          qty: row.qty,
+          rate: row.costRate,
+          date: r.postingDate,
+          voucherType: "POS Return",
+          voucherNo: r.name,
+          party: r.customer,
+          serialNos: serials.length ? serials : undefined,
+        });
+        if (err) return err;
+      }
+    }
+    const err = postGL(d, posGL(d, r));
+    if (err) return err;
+    pushDocTxn(d, {
+      date: r.postingDate,
+      type: "selling",
+      section: sectionOfItem(d, r.rows![0].itemCode),
+      description: `${r.name}: ${r.isReturn ? "POS return" : "POS sale"}, ${r.rows!.length} item(s)`,
+      party: r.customer,
+      amount: (r.isReturn ? -1 : 1) * r.roundedTotal,
+      paid: r.outstandingAmount <= 0,
+      by: r.cashier,
+      docRef: r.name,
+    });
+    return null;
+  },
+  onCancel: (d, r) => {
+    const oe = r.openingEntry ? getRec(d, "pos-opening-entry", r.openingEntry) : undefined;
+    if (oe && oe.status !== "Open") return "The shift for this bill is closed. Make a return instead.";
+    if (!r.isReturn && returnedSoFar(d, r.name).size) return "Cancel the returns against this bill first";
+    const o = outstanding(d, "Customer").find((x) => x.voucherNo === r.name);
+    if (o && o.paid > 0) return "Cancel the payment entries for this bill first";
+    const e = reverseStock(d, r, r.isReturn ? "POS Return" : "POS Invoice", r.isReturn ? -1 : 1);
+    if (e) return e;
+    cancelGL(d, r.name);
+    d.transactions = d.transactions.filter((t) => t.docRef !== r.name);
+    return null;
+  },
+  status: (d, r) => {
+    if (r.docstatus === 2) return { label: "Cancelled", tone: "muted" };
+    if (r.docstatus !== 1) return { label: "On hold", tone: "warn" };
+    if (r.isReturn) return { label: "Return", tone: "danger" };
+    const back = returnedSoFar(d, r.name);
+    if (back.size) {
+      const all = (r.rows ?? []).every((x) => (back.get(x.itemCode) ?? 0) >= x.qty);
+      return { label: all ? "Returned" : "Partly returned", tone: "warn" };
+    }
+    if (r.outstandingAmount > 0) {
+      const left = outstanding(d, "Customer").find((x) => x.voucherNo === r.name)?.outstanding ?? 0;
+      return left > 0.5 ? { label: "Credit", tone: "warn" } : { label: "Paid", tone: "good" };
+    }
+    return { label: "Paid", tone: "good" };
+  },
+  view: ["admin", "rep"],
+  edit: ["admin"],
+};
+
+const POS_PROFILE: DocType = {
+  key: "pos-profile",
+  label: "POS Profile",
+  plural: "POS Profiles",
+  module: "Selling",
+  submittable: false,
+  description: "A counter setup: which shop it sells from, its price list and how customers can pay.",
+  title: (r) => r.name,
+  fields: [
+    f("name", "Name", "text", { required: true }),
+    f("section", "Shop", "select", { options: ["grocery", "bright-idea"], required: true }),
+    f("warehouse", "Sell from warehouse", "link", { link: "warehouse", required: true }),
+    f("priceList", "Price list", "link", { link: "price-list-selling" }),
+    f("customer", "Default customer", "link", { link: "customer" }),
+    f("maxDiscount", "Max discount a rep can give (%)", "number"),
+    f("allowCredit", "Allow credit sales (named customers)", "check"),
+    f("disabled", "Disabled", "check"),
+  ],
+  tables: [
+    {
+      key: "payments",
+      label: "Payment modes",
+      fields: [
+        f("mode", "Mode", "select", { options: [...POS_MODES], width: 140 }),
+        f("account", "Goes to account", "link", { link: "bank-gl", width: 220 }),
+        f("isDefault", "Default", "check", { width: 80 }),
+      ],
+    },
+  ],
+  list: [
+    { key: "section", label: "Shop" },
+    { key: "warehouse", label: "Warehouse" },
+    { key: "priceList", label: "Price list" },
+    { key: "maxDiscount", label: "Max disc %" },
+  ],
+  defaults: () => ({
+    section: "grocery",
+    warehouse: WH.groceryShelf,
+    priceList: "Standard Selling",
+    customer: "Walk-in Customer",
+    maxDiscount: 5,
+    allowCredit: false,
+    disabled: false,
+    payments: [
+      { mode: "Cash", account: "cash", isDefault: true },
+      { mode: "UPI", account: "hdfc", isDefault: false },
+      { mode: "Card", account: "hdfc", isDefault: false },
+    ],
+  }),
+  validate: (d, r) => {
+    if (!warehousesFor(r.section).includes(r.warehouse)) return "That warehouse isn't part of this shop";
+    if (!r.payments?.length) return "Add at least one payment mode";
+    if (r.payments.some((p: Row) => !p.mode || !p.account)) return "Every payment mode needs an account";
+    return null;
+  },
+  view: ["admin", "rep"],
+  edit: ["admin"],
+};
+
+/** what a shift took in, per payment mode */
+export function shiftSummary(d: ErpData, openingName: string) {
+  const oe = getRec(d, "pos-opening-entry", openingName);
+  const prof = oe ? getRec(d, "pos-profile", oe.posProfile) : undefined;
+  const bills = recs(d, "pos-invoice").filter((x) => x.openingEntry === openingName && x.docstatus === 1);
+  const modes = new Map<string, { mode: string; account: string; opening: number; collected: number }>();
+  for (const p of prof?.payments ?? [])
+    modes.set(p.mode, { mode: p.mode, account: p.account, opening: 0, collected: 0 });
+  for (const b of oe?.balances ?? []) {
+    const m = modes.get(b.mode) ?? { mode: b.mode, account: "cash", opening: 0, collected: 0 };
+    m.opening += Number(b.openingAmount) || 0;
+    modes.set(b.mode, m);
+  }
+  let net = 0;
+  let tax = 0;
+  let total = 0;
+  let returns = 0;
+  let qty = 0;
+  const items = new Map<string, { name: string; qty: number; amount: number }>();
+  for (const b of bills) {
+    const sign = b.isReturn ? -1 : 1;
+    net += sign * b.netTotal;
+    tax += sign * b.totalTaxes;
+    total += sign * b.roundedTotal;
+    if (b.isReturn) returns += b.roundedTotal;
+    for (const p of b.payments ?? []) {
+      const m = modes.get(p.mode) ?? { mode: p.mode, account: p.account, opening: 0, collected: 0 };
+      m.collected += sign * (p.amount - (isCash(p) ? b.changeAmount : 0));
+      modes.set(p.mode, m);
+    }
+    for (const row of b.rows ?? []) {
+      qty += sign * row.qty;
+      const it = items.get(row.itemCode) ?? { name: row.itemName, qty: 0, amount: 0 };
+      it.qty += sign * row.qty;
+      it.amount += sign * row.amount;
+      items.set(row.itemCode, it);
+    }
+  }
+  const credit = bills.filter((b) => !b.isReturn).reduce((s, b) => s + (b.outstandingAmount ?? 0), 0);
+  return {
+    opening: oe,
+    profile: prof,
+    bills: bills.filter((b) => !b.isReturn).length,
+    returnBills: bills.filter((b) => b.isReturn).length,
+    net: round2(net),
+    tax: round2(tax),
+    total: round2(total),
+    returns: round2(returns),
+    credit: round2(credit),
+    qty,
+    modes: [...modes.values()].map((m) => ({
+      ...m,
+      collected: round2(m.collected),
+      expected: round2(m.opening + m.collected),
+    })),
+    topItems: [...items.values()].sort((a, b) => b.amount - a.amount).slice(0, 8),
+  };
+}
+
+const POS_OPENING: DocType = {
+  key: "pos-opening-entry",
+  label: "POS Opening Entry",
+  plural: "POS Opening Entries",
+  module: "Selling",
+  prefix: "POSO",
+  submittable: true,
+  description: "Starts a cashier's shift at a counter, with the cash in the drawer.",
+  title: (r) => `${r.cashier} · ${r.posProfile}`,
+  fields: [
+    f("posProfile", "POS profile", "link", { link: "pos-profile", required: true }),
+    f("cashier", "Cashier", "readonly"),
+    f("postingDate", "Date", "date", { required: true }),
+    f("periodStart", "Opened at", "readonly"),
+    f("status", "Status", "readonly"),
+    f("closingEntry", "Closed by", "readonly", { hidden: (r) => !r.closingEntry }),
+  ],
+  tables: [
+    {
+      key: "balances",
+      label: "Opening balance",
+      fields: [f("mode", "Mode", "readonly", { width: 140 }), f("openingAmount", "Amount", "currency")],
+    },
+  ],
+  list: [
+    { key: "cashier", label: "Cashier" },
+    { key: "posProfile", label: "Counter" },
+    { key: "postingDate", label: "Date", date: true },
+  ],
+  defaults: (d, u) => ({
+    cashier: u.name,
+    postingDate: today_(),
+    periodStart: new Date().toISOString(),
+    status: "Draft",
+    balances: [],
+  }),
+  compute: (d, r) => {
+    const prof = getRec(d, "pos-profile", r.posProfile);
+    if (prof && !r.balances?.length)
+      r.balances = prof.payments.map((p: Row) => ({ mode: p.mode, openingAmount: 0 }));
+    for (const b of r.balances ?? []) b.openingAmount = Number(b.openingAmount) || 0;
+  },
+  validate: (d, r) => (getRec(d, "pos-profile", r.posProfile) ? null : "Pick a POS profile"),
+  onSubmit: (d, r) => {
+    const other = recs(d, "pos-opening-entry").find(
+      (x) => x.id !== r.id && x.cashier === r.cashier && x.status === "Open",
+    );
+    if (other) return `${r.cashier} already has an open shift (${other.name}). Close it first.`;
+    r.status = "Open";
+    r.periodStart = new Date().toISOString();
+    return null;
+  },
+  onCancel: (d, r) => {
+    if (recs(d, "pos-invoice").some((x) => x.openingEntry === r.name && x.docstatus === 1))
+      return "This shift has bills. Close it with a closing entry instead.";
+    r.status = "Cancelled";
+    return null;
+  },
+  status: (d, r) =>
+    r.docstatus === 2
+      ? { label: "Cancelled", tone: "muted" }
+      : r.docstatus === 0
+        ? { label: "Draft", tone: "danger" }
+        : r.status === "Open"
+          ? { label: "Open", tone: "good" }
+          : { label: "Closed", tone: "info" },
+  makes: [
+    {
+      label: "Closing Entry",
+      target: "pos-closing-entry",
+      when: (d, r) => r.docstatus === 1 && r.status === "Open",
+      map: (d, r) => ({ openingEntry: r.name }),
+    },
+  ],
+  view: ["admin", "rep"],
+  edit: ["admin"],
+};
+
+const POS_CLOSING: DocType = {
+  key: "pos-closing-entry",
+  label: "POS Closing Entry",
+  plural: "POS Closing Entries",
+  module: "Selling",
+  prefix: "POSC",
+  submittable: true,
+  description: "Ends a shift: counts the drawer against what the bills say and books any difference.",
+  title: (r) => `${r.cashier || ""} · ${r.posProfile || ""}`,
+  fields: [
+    f("openingEntry", "Shift", "link", { link: "pos-opening", required: true }),
+    f("posProfile", "POS profile", "readonly"),
+    f("cashier", "Cashier", "readonly"),
+    f("postingDate", "Date", "date"),
+    f("periodStart", "Opened at", "readonly"),
+    f("periodEnd", "Closed at", "readonly"),
+    f("invoiceCount", "Bills", "readonly"),
+    f("returnCount", "Returns", "readonly"),
+    f("grandTotal", "Net takings", "readonly"),
+    f("remarks", "Remarks", "textarea", { wide: true }),
+  ],
+  tables: [
+    {
+      key: "payments",
+      label: "Drawer count",
+      fields: [
+        f("mode", "Mode", "readonly", { width: 110 }),
+        f("opening", "Opening", "readonly", { width: 110 }),
+        f("expected", "Expected", "readonly", { width: 120 }),
+        f("counted", "Counted", "currency", { width: 130 }),
+        f("difference", "Difference", "readonly", { width: 120 }),
+      ],
+    },
+  ],
+  list: [
+    { key: "cashier", label: "Cashier" },
+    { key: "posProfile", label: "Counter" },
+    { key: "postingDate", label: "Date", date: true },
+    { key: "grandTotal", label: "Takings", money: true },
+  ],
+  defaults: () => ({ postingDate: today_(), payments: [] }),
+  compute: (d, r) => {
+    if (r.docstatus === 0 && r.openingEntry) {
+      const s = shiftSummary(d, r.openingEntry);
+      if (s.opening) {
+        const prev = new Map((r.payments ?? []).map((p: Row) => [p.mode, p.counted]));
+        r.posProfile = s.opening.posProfile;
+        r.cashier = s.opening.cashier;
+        r.periodStart = s.opening.periodStart;
+        r.invoiceCount = s.bills;
+        r.returnCount = s.returnBills;
+        r.netTotal = s.net;
+        r.totalTaxes = s.tax;
+        r.grandTotal = s.total;
+        r.payments = s.modes.map((m) => ({
+          mode: m.mode,
+          account: m.account,
+          opening: m.opening,
+          expected: m.expected,
+          counted: prev.has(m.mode) && prev.get(m.mode) !== "" ? prev.get(m.mode) : m.expected,
+        }));
+      }
+    }
+    for (const p of r.payments ?? []) {
+      p.counted = round2(Number(p.counted) || 0);
+      p.difference = round2(p.counted - (p.expected ?? 0));
+    }
+  },
+  validate: (d, r) => {
+    const oe = getRec(d, "pos-opening-entry", r.openingEntry);
+    if (!oe || oe.docstatus !== 1) return "Pick an open shift";
+    if (r.docstatus === 0 && oe.status !== "Open") return "That shift is already closed";
+    return null;
+  },
+  onSubmit: (d, r) => {
+    const oe = getRec(d, "pos-opening-entry", r.openingEntry)!;
+    if (oe.status !== "Open") return "That shift is already closed";
+    const gl: GLLine[] = [];
+    for (const p of r.payments ?? []) {
+      if (!p.difference) continue;
+      const v = Math.abs(p.difference);
+      const over = p.difference > 0;
+      const base = {
+        date: r.postingDate,
+        voucherType: "POS Closing Entry",
+        voucherNo: r.name,
+        costCenter: CC.general,
+      };
+      gl.push(
+        {
+          ...base,
+          account: p.account,
+          debit: over ? v : 0,
+          credit: over ? 0 : v,
+          remarks: `${p.mode} count`,
+        },
+        {
+          ...base,
+          account: "cash-short",
+          debit: over ? 0 : v,
+          credit: over ? v : 0,
+          remarks: `${p.mode} count`,
+        },
+      );
+    }
+    if (gl.length) {
+      const err = postGL(d, gl);
+      if (err) return err;
+    }
+    r.periodEnd = new Date().toISOString();
+    oe.status = "Closed";
+    oe.closingEntry = r.name;
+    return null;
+  },
+  onCancel: (d, r) => {
+    const oe = getRec(d, "pos-opening-entry", r.openingEntry);
+    if (
+      oe &&
+      recs(d, "pos-opening-entry").some(
+        (x) => x.id !== oe.id && x.cashier === oe.cashier && x.status === "Open",
+      )
+    )
+      return `${oe.cashier} has another shift open. Close that one first.`;
+    cancelGL(d, r.name);
+    if (oe) {
+      oe.status = "Open";
+      delete oe.closingEntry;
+    }
+    return null;
+  },
+  status: (d, r) => basicStatus(r, "Closed"),
+  view: ["admin", "rep"],
+  edit: ["admin"],
+};
+
 export const DOCTYPES: Record<string, DocType> = Object.fromEntries(
   [
     SALES_INVOICE,
@@ -2386,6 +3017,10 @@ export const DOCTYPES: Record<string, DocType> = Object.fromEntries(
     SERIAL_NO,
     BATCH,
     BANK_TRANSACTION,
+    POS_INVOICE,
+    POS_PROFILE,
+    POS_OPENING,
+    POS_CLOSING,
   ].map((x) => [x.key, x]),
 );
 
@@ -2642,6 +3277,14 @@ export function listForLink(
       return recs(d, "material-request")
         .filter((x) => x.docstatus === 1)
         .map((x) => ({ value: x.name, label: x.name }));
+    case "pos-profile":
+      return recs(d, "pos-profile")
+        .filter((p) => !p.disabled)
+        .map((p) => ({ value: p.name, label: p.name, hint: p.section }));
+    case "pos-opening":
+      return recs(d, "pos-opening-entry")
+        .filter((x) => x.docstatus === 1 && x.status === "Open")
+        .map((x) => ({ value: x.name, label: x.name, hint: `${x.cashier} · ${x.posProfile}` }));
   }
 }
 

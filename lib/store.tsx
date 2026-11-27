@@ -1,12 +1,29 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import type { ErpAction, ErpData, Section, User } from "./types";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { ErpAction, ErpData, Role, Section, User } from "./types";
 import { buildSeed } from "./seed";
 import { performAction, pushActivity, submitInDraft } from "./actions";
 
-const DATA_KEY = "erp-data-v3";
+const DATA_KEY = "erp-data-v4";
+// each browser tab keeps its own login (sessionStorage), so admin, rep and executive
+// can be open side by side. The last login per role is remembered for new tabs.
 const SESSION_KEY = "erp-session-v1";
+const LAST_KEY = "erp-last-login-v1";
+
+type LastLogins = Partial<Record<Role | "last", string>>;
+const readLast = (): LastLogins => {
+  try {
+    return JSON.parse(localStorage.getItem(LAST_KEY) ?? "{}");
+  } catch {
+    return {};
+  }
+};
+const writeLast = (v: LastLogins) => {
+  try {
+    localStorage.setItem(LAST_KEY, JSON.stringify(v));
+  } catch {}
+};
 
 interface Store {
   ready: boolean;
@@ -15,6 +32,8 @@ interface Store {
   update: (fn: (draft: ErpData) => void) => void;
   login: (email: string, password: string) => User | null;
   logout: () => void;
+  switchTo: (userId: string) => void;
+  remembered: User[];
   resetDemo: () => void;
   logActivity: (e: { section: Section; action: string; itemName: string; delta: number }) => void;
   submit: (a: ErpAction) => { status: "applied" | "pending" | "error"; message: string };
@@ -29,13 +48,32 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<ErpData>(() => buildSeed());
   const [userId, setUserId] = useState<string | null>(null);
 
+  const [last, setLast] = useState<LastLogins>({});
+  const saved = useRef("");
+
   useEffect(() => {
     try {
       const raw = localStorage.getItem(DATA_KEY);
-      if (raw) setData(JSON.parse(raw));
-      setUserId(localStorage.getItem(SESSION_KEY));
+      if (raw) {
+        const d: ErpData = JSON.parse(raw);
+        // the executive was renamed; fix data saved before that
+        for (const u of d.users) if (u.name === "Rajesh Sharma") u.name = "Vikram Mehta";
+        if (d.settings.ownerName === "Rajesh Sharma") d.settings.ownerName = "Vikram Mehta";
+        setData(d);
+      }
+      const remembered = readLast();
+      setLast(remembered);
+      let id = sessionStorage.getItem(SESSION_KEY);
+      if (!id) {
+        // a fresh tab: /admin, /rep or /executive picks up the last login for that role
+        const seg = window.location.pathname.split("/")[1] as Role | "login" | "";
+        id = seg === "login" ? null : ((seg && remembered[seg as Role]) ?? remembered.last ?? null);
+        if (id) sessionStorage.setItem(SESSION_KEY, id);
+      }
+      setUserId(id);
+      localStorage.removeItem(SESSION_KEY); // the old shared session
     } catch {
-      // localStorage blocked, just use seed data
+      // storage blocked, just use seed data
     }
     setReady(true);
   }, []);
@@ -43,9 +81,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!ready) return;
     try {
-      localStorage.setItem(DATA_KEY, JSON.stringify(data));
+      const raw = JSON.stringify(data);
+      if (raw === saved.current) return;
+      saved.current = raw;
+      localStorage.setItem(DATA_KEY, raw);
     } catch {}
   }, [data, ready]);
+
+  // keep tabs in step: a change saved in one tab shows up in the others
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === DATA_KEY && e.newValue && e.newValue !== saved.current) {
+        saved.current = e.newValue;
+        try {
+          setData(JSON.parse(e.newValue));
+        } catch {}
+      }
+      if (e.key === LAST_KEY) setLast(readLast());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   const update = useCallback((fn: (draft: ErpData) => void) => {
     setData((prev) => {
@@ -68,8 +124,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (u) {
         setUserId(u.id);
         try {
-          localStorage.setItem(SESSION_KEY, u.id);
+          sessionStorage.setItem(SESSION_KEY, u.id);
         } catch {}
+        const next = { ...readLast(), [u.role]: u.id, last: u.id };
+        writeLast(next);
+        setLast(next);
       }
       return u ?? null;
     },
@@ -77,11 +136,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(() => {
-    setUserId(null);
     try {
-      localStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem(SESSION_KEY);
     } catch {}
+    if (userId) {
+      const next = readLast();
+      for (const k of Object.keys(next) as (keyof LastLogins)[]) if (next[k] === userId) delete next[k];
+      writeLast(next);
+      setLast(next);
+    }
+    setUserId(null);
+  }, [userId]);
+
+  /** this tab only: switch to a remembered login without typing the password again */
+  const switchTo = useCallback((id: string) => {
+    try {
+      sessionStorage.setItem(SESSION_KEY, id);
+    } catch {}
+    setUserId(id);
   }, []);
+
+  const remembered = useMemo(() => {
+    const ids = [...new Set((["admin", "rep", "executive"] as Role[]).map((r) => last[r]).filter(Boolean))];
+    return ids.map((id) => data.users.find((u) => u.id === id && u.active)).filter((u): u is User => !!u);
+  }, [last, data.users]);
 
   const resetDemo = useCallback(() => setData(buildSeed()), []);
 
@@ -134,7 +212,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <Ctx.Provider
-      value={{ ready, data, user, update, login, logout, resetDemo, logActivity, submit, decide, run }}
+      value={{
+        ready,
+        data,
+        user,
+        update,
+        login,
+        logout,
+        switchTo,
+        remembered,
+        resetDemo,
+        logActivity,
+        submit,
+        decide,
+        run,
+      }}
     >
       {children}
     </Ctx.Provider>

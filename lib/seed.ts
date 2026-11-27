@@ -18,6 +18,7 @@ import type {
 import { addDays, isoDate, today } from "./utils";
 import { buildCore } from "./erp/seed";
 import { seedDocs } from "./erp/seedDocs";
+import { seedPOS } from "./erp/seedPos";
 
 // seeded random so the demo data is the same every time
 function mulberry32(a: number) {
@@ -709,11 +710,11 @@ export function buildSeed(): ErpData {
   ];
 
   const data: ErpData = {
-    version: 3,
+    version: 4,
     erp: { accounts: [], gl: [], sle: [], records: {}, clearance: {}, counters: {} },
     settings: {
       firmName: "Sharma Warehousing Pvt Ltd",
-      ownerName: "Rajesh Sharma",
+      ownerName: "Vikram Mehta",
       currency: "₹",
       expiryWarningDays: 15,
       approvalThreshold: 20,
@@ -767,7 +768,7 @@ export function buildSeed(): ErpData {
       },
       {
         id: "u5",
-        name: "Rajesh Sharma",
+        name: "Vikram Mehta",
         email: "exec@erp.com",
         password: "exec123",
         role: "executive",
@@ -793,5 +794,6 @@ export function buildSeed(): ErpData {
   };
   data.erp = buildCore(data, r);
   seedDocs(data, r);
+  seedPOS(data, r);
   return data;
 }

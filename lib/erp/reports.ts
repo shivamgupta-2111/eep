@@ -179,6 +179,7 @@ function voucherParties(d: ErpData) {
     if (e.party && (e.account === "debtors" || e.account === "creditors") && e.voucherNo === e.againstVoucher)
       m.set(e.voucherNo, e.party);
   for (const dn of recs(d, "delivery-note")) if (dn.docstatus === 1) m.set(dn.name, dn.customer);
+  for (const b of recs(d, "pos-invoice")) if (b.docstatus === 1) m.set(b.name, b.customer);
   return m;
 }
 
@@ -1588,6 +1589,22 @@ function register(d: ErpData, f: Record<string, string>, kind: "sales" | "purcha
       source: "Invoice",
     });
   }
+  if (kind === "sales")
+    for (const r of recs(d, "pos-invoice")) {
+      if (r.docstatus !== 1 || r.postingDate < f.from || r.postingDate > f.to) continue;
+      if (f.party && !r.customer.toLowerCase().includes(f.party.toLowerCase())) continue;
+      const sign = r.isReturn ? -1 : 1;
+      rows.push({
+        date: r.postingDate,
+        voucherNo: r.name,
+        party: r.customer,
+        net: sign * r.netTotal,
+        tax: sign * r.totalTaxes,
+        grand: sign * r.roundedTotal,
+        outstanding: os.get(r.name)?.outstanding ?? 0,
+        source: `${r.isReturn ? "POS return" : "POS"} · ${r.posProfile}`,
+      });
+    }
   for (const t of d.transactions) {
     if (t.fromDoc || t.type !== (kind === "sales" ? "selling" : "buying") || t.date < f.from || t.date > f.to)
       continue;
@@ -1724,6 +1741,243 @@ const sqComparison: ReportDef = {
   },
 };
 
+/* ---------- point of sale ---------- */
+
+const posRegister: ReportDef = {
+  key: "pos-register",
+  label: "POS Register",
+  module: "Selling",
+  roles: ["admin", "executive"],
+  description: "Counter bills and returns: by bill, day, cashier, counter, payment mode or item.",
+  filters: ["from", "to", "groupBy"],
+  groupByOptions: ["Bill", "Day", "Cashier", "Counter", "Payment mode", "Item"],
+  run: (d, f) => {
+    const bills = recs(d, "pos-invoice")
+      .filter((b) => b.docstatus === 1 && b.postingDate >= f.from && b.postingDate <= f.to)
+      .sort((a, b) => b.postingDate.localeCompare(a.postingDate) || b.name.localeCompare(a.name));
+    const sign = (b: any) => (b.isReturn ? -1 : 1);
+    const byMode = (b: any) => {
+      const o: Record<string, number> = { cash: 0, upi: 0, card: 0 };
+      for (const p of b.payments ?? []) {
+        const k = String(p.mode).toLowerCase();
+        const v = p.amount - (p.mode === "Cash" ? b.changeAmount : 0);
+        o[k in o ? k : "card"] += sign(b) * v;
+      }
+      return o;
+    };
+    const sale = bills.filter((b) => !b.isReturn);
+    const rets = bills.filter((b) => b.isReturn);
+    const takings = bills.reduce((s, b) => s + sign(b) * b.roundedTotal, 0);
+    const modeTot = bills.reduce(
+      (s, b) => {
+        const m = byMode(b);
+        return { cash: s.cash + m.cash, upi: s.upi + m.upi, card: s.card + m.card };
+      },
+      { cash: 0, upi: 0, card: 0 },
+    );
+
+    // chart: takings per day split by mode
+    const days = new Map<string, Record<string, any>>();
+    for (const b of [...bills].reverse()) {
+      const r = days.get(b.postingDate) ?? { day: b.postingDate.slice(5), cash: 0, upi: 0, card: 0 };
+      const m = byMode(b);
+      r.cash += m.cash;
+      r.upi += m.upi;
+      r.card += m.card;
+      days.set(b.postingDate, r);
+    }
+    const chart = {
+      kind: "bar" as const,
+      xKey: "day",
+      money: true,
+      stacked: true,
+      data: [...days.values()],
+      series: [
+        { key: "cash", label: "Cash", color: C.aqua },
+        { key: "upi", label: "UPI", color: C.blue },
+        { key: "card", label: "Card", color: C.orange },
+      ],
+    };
+    const summary = [
+      { label: "Bills", value: String(sale.length) },
+      {
+        label: "Returns",
+        value: rets.length ? `${rets.length} · ${fm(rets.reduce((s, b) => s + b.roundedTotal, 0))}` : "0",
+      },
+      { label: "Net takings", value: fm(takings), tone: "good" as const },
+      {
+        label: "Average bill",
+        value: fm(sale.length ? sale.reduce((s, b) => s + b.roundedTotal, 0) / sale.length : 0),
+      },
+      { label: "Paid in cash", value: takings ? `${Math.round((modeTot.cash / takings) * 100)}%` : "0%" },
+    ];
+    const money = (k: string, label: string) => ({ key: k, label, type: "money" as const });
+
+    const grouped = (keyOf: (b: any) => string, label: string) => {
+      const m = new Map<string, Record<string, any>>();
+      for (const b of bills) {
+        const k = keyOf(b);
+        const r = m.get(k) ?? {
+          name: k,
+          bills: 0,
+          returns: 0,
+          qty: 0,
+          net: 0,
+          tax: 0,
+          total: 0,
+          cash: 0,
+          upi: 0,
+          card: 0,
+        };
+        if (b.isReturn) r.returns++;
+        else r.bills++;
+        r.qty += sign(b) * (b.totalQty ?? 0);
+        r.net += sign(b) * b.netTotal;
+        r.tax += sign(b) * b.totalTaxes;
+        r.total += sign(b) * b.roundedTotal;
+        const md = byMode(b);
+        r.cash += md.cash;
+        r.upi += md.upi;
+        r.card += md.card;
+        m.set(k, r);
+      }
+      const rows = [...m.values()];
+      if (f.groupBy === "Day") rows.sort((a, b) => b.name.localeCompare(a.name));
+      else rows.sort((a, b) => b.total - a.total);
+      for (const r of rows) r.avg = r.bills ? r.total / r.bills : 0;
+      const tot: Record<string, any> = { name: "Total", _bold: true };
+      for (const k of ["bills", "returns", "qty", "net", "tax", "total", "cash", "upi", "card"])
+        tot[k] = rows.reduce((s, r) => s + r[k], 0);
+      tot.avg = tot.bills ? tot.total / tot.bills : 0;
+      return {
+        columns: [
+          { key: "name", label, type: (f.groupBy === "Day" ? "date" : "text") as Col["type"], width: 170 },
+          { key: "bills", label: "Bills", type: "number" as const },
+          { key: "returns", label: "Returns", type: "number" as const },
+          { key: "qty", label: "Items", type: "number" as const },
+          money("net", "Taxable"),
+          money("tax", "GST"),
+          money("total", "Takings"),
+          money("avg", "Avg bill"),
+          money("cash", "Cash"),
+          money("upi", "UPI"),
+          money("card", "Card"),
+        ],
+        rows: [...rows, tot],
+        chart,
+        summary,
+      };
+    };
+
+    if (f.groupBy === "Day") return grouped((b) => b.postingDate, "Day");
+    if (f.groupBy === "Cashier") return grouped((b) => b.cashier, "Cashier");
+    if (f.groupBy === "Counter") return grouped((b) => b.posProfile, "Counter");
+    if (f.groupBy === "Payment mode") {
+      const rows = (["cash", "upi", "card"] as const).map((k) => ({
+        name: k === "upi" ? "UPI" : k[0].toUpperCase() + k.slice(1),
+        bills: bills.filter((b) => (b.payments ?? []).some((p: any) => p.mode.toLowerCase() === k)).length,
+        amount: modeTot[k],
+        share: takings ? (modeTot[k] / takings) * 100 : 0,
+      }));
+      return {
+        columns: [
+          { key: "name", label: "Payment mode", width: 160 },
+          { key: "bills", label: "Bills using it", type: "number" },
+          money("amount", "Amount"),
+          { key: "share", label: "Share", type: "percent" },
+        ],
+        rows: [...rows, { name: "Total", _bold: true, bills: bills.length, amount: takings, share: 100 }],
+        chart,
+        summary,
+      };
+    }
+    if (f.groupBy === "Item") {
+      const m = new Map<string, Record<string, any>>();
+      for (const b of bills)
+        for (const r of b.rows ?? []) {
+          const x = m.get(r.itemCode) ?? {
+            itemCode: r.itemCode,
+            name: r.itemName,
+            qty: 0,
+            returned: 0,
+            net: 0,
+            tax: 0,
+            total: 0,
+          };
+          if (b.isReturn) x.returned += r.qty;
+          else x.qty += r.qty;
+          x.net += sign(b) * r.netAmount;
+          x.tax += sign(b) * r.taxAmount;
+          x.total += sign(b) * (r.netAmount + r.taxAmount);
+          m.set(r.itemCode, x);
+        }
+      const rows = [...m.values()].sort((a, b) => b.total - a.total);
+      return {
+        columns: [
+          { key: "name", label: "Item", width: 220 },
+          { key: "itemCode", label: "Code" },
+          { key: "qty", label: "Sold", type: "number" },
+          { key: "returned", label: "Returned", type: "number" },
+          money("net", "Taxable"),
+          money("tax", "GST"),
+          money("total", "Takings"),
+        ],
+        rows: [
+          ...rows,
+          {
+            name: "Total",
+            _bold: true,
+            qty: rows.reduce((s, r) => s + r.qty, 0),
+            returned: rows.reduce((s, r) => s + r.returned, 0),
+            net: rows.reduce((s, r) => s + r.net, 0),
+            tax: rows.reduce((s, r) => s + r.tax, 0),
+            total: rows.reduce((s, r) => s + r.total, 0),
+          },
+        ],
+        chart,
+        summary,
+      };
+    }
+    // by bill
+    const rows = bills.map((b) => ({
+      date: b.postingDate,
+      time: b.postingTime,
+      voucherNo: b.name,
+      counter: b.posProfile,
+      cashier: b.cashier,
+      customer: b.isReturn ? `${b.customer} (return of ${b.returnAgainst})` : b.customer,
+      net: sign(b) * b.netTotal,
+      tax: sign(b) * b.totalTaxes,
+      total: sign(b) * b.roundedTotal,
+      ...byMode(b),
+      credit: b.isReturn ? 0 : (b.outstandingAmount ?? 0),
+    }));
+    const tot: Record<string, any> = { date: "", voucherNo: "Total", _bold: true };
+    for (const k of ["net", "tax", "total", "cash", "upi", "card", "credit"])
+      tot[k] = rows.reduce((s, r: any) => s + r[k], 0);
+    return {
+      columns: [
+        { key: "date", label: "Date", type: "date" },
+        { key: "time", label: "Time" },
+        { key: "voucherNo", label: "Bill" },
+        { key: "counter", label: "Counter", width: 160 },
+        { key: "cashier", label: "Cashier" },
+        { key: "customer", label: "Customer", width: 180 },
+        money("net", "Taxable"),
+        money("tax", "GST"),
+        money("total", "Total"),
+        money("cash", "Cash"),
+        money("upi", "UPI"),
+        money("card", "Card"),
+        money("credit", "On account"),
+      ],
+      rows: [...rows, tot],
+      chart,
+      summary,
+    };
+  },
+};
+
 export const REPORTS: Record<string, ReportDef> = Object.fromEntries(
   [
     generalLedger,
@@ -1748,6 +2002,7 @@ export const REPORTS: Record<string, ReportDef> = Object.fromEntries(
     sqComparison,
     salesAnalytics,
     salesRegister,
+    posRegister,
   ].map((r) => [r.key, r]),
 );
 

@@ -159,3 +159,36 @@ export function topParties(d: ErpData, kind: "Customer" | "Supplier", n = 6) {
     .slice(0, n)
     .map((r) => ({ name: r.name, value: Math.round(r.total) }));
 }
+
+/** the shop counters: today's takings and who's on a till right now */
+export function posKpis(d: ErpData, date = t()) {
+  const bills = recs(d, "pos-invoice").filter((b) => b.docstatus === 1 && b.postingDate === date);
+  const sign = (b: Record<string, any>) => (b.isReturn ? -1 : 1);
+  const modes: Record<string, number> = {};
+  for (const b of bills)
+    for (const p of b.payments ?? [])
+      modes[p.mode] = (modes[p.mode] ?? 0) + sign(b) * (p.amount - (p.mode === "Cash" ? b.changeAmount : 0));
+  const sales = bills.filter((b) => !b.isReturn);
+  const takings = bills.reduce((s, b) => s + sign(b) * b.roundedTotal, 0);
+  const open = recs(d, "pos-opening-entry")
+    .filter((x) => x.docstatus === 1 && x.status === "Open")
+    .map((x) => {
+      const mine = recs(d, "pos-invoice").filter((b) => b.openingEntry === x.name && b.docstatus === 1);
+      return {
+        name: x.name,
+        cashier: x.cashier as string,
+        counter: x.posProfile as string,
+        since: x.periodStart as string,
+        bills: mine.filter((b) => !b.isReturn).length,
+        takings: mine.reduce((s, b) => s + sign(b) * b.roundedTotal, 0),
+      };
+    });
+  return {
+    takings,
+    bills: sales.length,
+    returns: bills.length - sales.length,
+    avg: sales.length ? sales.reduce((s, b) => s + b.roundedTotal, 0) / sales.length : 0,
+    modes,
+    open,
+  };
+}

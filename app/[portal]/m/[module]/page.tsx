@@ -6,11 +6,19 @@ import { useMemo } from "react";
 import { ArrowRight, BarChart3, FileText, LayoutList } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { MODULES, visibleGroups } from "@/lib/erp/modules";
-import { accountingKpis, buyingKpis, monthlyPL, salesKpis, stockKpis, topParties } from "@/lib/erp/kpis";
+import {
+  accountingKpis,
+  buyingKpis,
+  monthlyPL,
+  posKpis,
+  salesKpis,
+  stockKpis,
+  topParties,
+} from "@/lib/erp/kpis";
 import { REPORTS, defaultFilters } from "@/lib/erp/reports";
 import { BarChartBox } from "@/components/charts";
 import { Badge, Card, NoAccess, PageHeader, StatCard } from "@/components/ui";
-import { fmtDate, fmtMoney } from "@/lib/utils";
+import { fmtDate, fmtDateTime, fmtMoney } from "@/lib/utils";
 import { item } from "@/lib/erp/ledger";
 
 export default function Workspace() {
@@ -173,6 +181,7 @@ export default function Workspace() {
       );
     }
     const k = salesKpis(data);
+    const pos = posKpis(data);
     const an = REPORTS["sales-analytics"].run(data, { ...defaultFilters(), groupBy: "Section" });
     return (
       <>
@@ -196,6 +205,51 @@ export default function Workspace() {
             tone="warn"
           />
         </div>
+        <Card
+          title="Shop counters today"
+          subtitle={`${pos.bills} bills · ${pos.returns} returns · average bill ${fmtMoney(pos.avg)}`}
+          action={
+            <Link href={`/${portal}/pos`} className="btn-ghost px-3 py-1.5 text-xs">
+              Open POS <ArrowRight size={14} />
+            </Link>
+          }
+        >
+          <div className="grid gap-5 md:grid-cols-[220px_minmax(0,1fr)]">
+            <div>
+              <p className="text-xs text-slate-500">Net takings</p>
+              <p className="text-2xl font-semibold tabular-nums">{fmtMoney(pos.takings)}</p>
+              <ul className="mt-3 space-y-1 text-sm">
+                {Object.entries(pos.modes).map(([m, v]) => (
+                  <li key={m} className="flex justify-between">
+                    <span className="text-slate-500">{m}</span>
+                    <span className="tabular-nums">{fmtMoney(v)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">Open tills</p>
+              <ul className="divide-y divide-slate-100">
+                {pos.open.map((o) => (
+                  <li key={o.name} className="flex items-center justify-between gap-3 py-2 text-sm">
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">
+                        {o.cashier} · {o.counter}
+                      </span>
+                      <span className="block text-xs text-slate-500">
+                        since {o.since ? fmtDateTime(o.since) : ""} · {o.bills} bills
+                      </span>
+                    </span>
+                    <span className="font-semibold tabular-nums">{fmtMoney(o.takings)}</span>
+                  </li>
+                ))}
+                {!pos.open.length && (
+                  <li className="py-2 text-sm text-slate-500">No till is open right now.</li>
+                )}
+              </ul>
+            </div>
+          </div>
+        </Card>
         <div className="grid gap-5 lg:grid-cols-3">
           <div className="lg:col-span-2">
             <Card title="Sales by section" subtitle="Net sales per month">

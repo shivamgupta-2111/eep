@@ -15,6 +15,7 @@ export type AccountType =
   | "Expenses Included In Valuation"
   | "Income Account"
   | "Expense Account"
+  | "Round Off"
   | "Equity"
   | "Loan"
   | "";

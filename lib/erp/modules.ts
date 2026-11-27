@@ -141,11 +141,22 @@ export const MODULES: ModuleDef[] = [
     key: "selling",
     label: "Selling",
     color: "#2a78d6",
-    blurb: "Customers, quotations, invoices and deliveries",
+    blurb: "Customers, quotations, invoices, deliveries and the shop counter (POS)",
     groups: [
       {
         title: "Sales",
         links: [doc("customer"), doc("quotation"), doc("sales-invoice"), doc("delivery-note")],
+      },
+      {
+        title: "Point of Sale",
+        links: [
+          page("POS terminal", "pos", ["admin", "rep"]),
+          doc("pos-invoice"),
+          doc("pos-opening-entry", "Shift openings"),
+          doc("pos-closing-entry", "Shift closings"),
+          doc("pos-profile"),
+          rep("pos-register"),
+        ],
       },
       { title: "Items", links: [doc("item"), doc("item-group"), doc("price-list")] },
       {
@@ -153,6 +164,7 @@ export const MODULES: ModuleDef[] = [
         links: [
           rep("sales-analytics"),
           rep("sales-register"),
+          rep("pos-register"),
           rep("accounts-receivable"),
           rep("profitability"),
         ],
@@ -184,6 +196,7 @@ export const EXECUTIVE_LINKS: ModGroup[] = [
     links: [
       rep("sales-analytics"),
       rep("sales-register"),
+      rep("pos-register", "Counter (POS) sales"),
       rep("accounts-receivable"),
       rep("purchase-analytics"),
       rep("purchase-register"),

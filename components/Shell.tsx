@@ -4,8 +4,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Bell,
+  AppWindow,
   BarChart3,
+  Bell,
   BookOpen,
   Boxes,
   CheckSquare,
@@ -27,6 +28,7 @@ import {
   ShieldCheck,
   ShoppingBasket,
   ShoppingCart,
+  Store,
   Truck,
   Users,
   Wallet,
@@ -367,6 +369,7 @@ export default function Shell({
             {
               title: "Operations",
               items: [
+                { label: "Point of Sale", href: `${base}/pos`, icon: Store },
                 { label: "Approvals", href: `${base}/approvals`, icon: ShieldCheck, badge: pendingApprovals },
                 { label: "Stock counts", href: `${base}/count`, icon: ClipboardCheck },
                 { label: "Scan & labels", href: `${base}/scan`, icon: ScanLine },
@@ -404,6 +407,7 @@ export default function Shell({
             {
               title: "On the floor",
               items: [
+                { label: "Point of Sale", href: `${base}/pos`, icon: Store },
                 { label: "Scan", href: `${base}/scan`, icon: ScanLine },
                 { label: "Quick entry", href: `${base}/quick`, icon: PenLine },
                 { label: "Stock count", href: `${base}/count`, icon: ClipboardCheck },
@@ -429,6 +433,7 @@ export default function Shell({
   // bottom tabs on mobile (reps only)
   const bottom: NavItem[] = [
     { label: "Tasks", href: `${base}/tasks`, icon: CheckSquare, badge: myOpenTasks },
+    { label: "POS", href: `${base}/pos`, icon: Store },
     { label: "Scan", href: `${base}/scan`, icon: ScanLine },
     { label: "Entry", href: `${base}/quick`, icon: PenLine },
     { label: "Count", href: `${base}/count`, icon: ClipboardCheck },
@@ -550,16 +555,18 @@ export default function Shell({
                                 ? [{ label: "Dashboard", href: n.href.slice(base.length + 1) }]
                                 : []),
                               ...n.menu.flatMap((g) => g.links),
-                            ].map((l) => (
-                              <li key={l.href}>
-                                <Link
-                                  href={`${base}/${l.href}`}
-                                  className="block rounded-md px-2 py-1.5 text-sm text-slate-300 hover:text-white"
-                                >
-                                  {l.label}
-                                </Link>
-                              </li>
-                            ))}
+                            ]
+                              .filter((l, i, all) => all.findIndex((x) => x.href === l.href) === i)
+                              .map((l) => (
+                                <li key={l.href}>
+                                  <Link
+                                    href={`${base}/${l.href}`}
+                                    className="block rounded-md px-2 py-1.5 text-sm text-slate-300 hover:text-white"
+                                  >
+                                    {l.label}
+                                  </Link>
+                                </li>
+                              ))}
                       </ul>
                     )}
                   </li>
@@ -595,6 +602,14 @@ export default function Shell({
             <p className="truncate text-sm font-medium">{user.name}</p>
             <p className="truncate text-xs text-slate-400">{user.email}</p>
           </div>
+          <button
+            onClick={() => window.open("/login", "_blank")}
+            className="rounded p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+            title="Sign in as someone else in a new tab"
+            aria-label="Sign in as someone else in a new tab"
+          >
+            <AppWindow size={16} />
+          </button>
           <button
             onClick={() => {
               logout();
@@ -699,7 +714,7 @@ export default function Shell({
       </div>
 
       {isRep && (
-        <nav className="no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+        <nav className="no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
           {bottom.map((b) => {
             const on = pathname.startsWith(b.href);
             return (

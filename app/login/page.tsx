@@ -6,7 +6,7 @@ import { BarChart3, ShieldCheck, UserRound } from "lucide-react";
 import { useStore } from "@/lib/store";
 
 export default function LoginPage() {
-  const { ready, user, login, data } = useStore();
+  const { ready, user, login, data, remembered, switchTo } = useStore();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -97,6 +97,32 @@ export default function LoginPage() {
             {error && <p className="text-sm text-red-600">{error}</p>}
             <button className="btn-primary w-full py-2.5">Sign in</button>
           </form>
+
+          {remembered.length > 0 && (
+            <div className="mt-8">
+              <p className="mb-2 text-xs font-medium uppercase tracking-wider text-slate-400">
+                Continue in this tab as
+              </p>
+              <div className="space-y-2">
+                {remembered.map((u) => (
+                  <button
+                    key={u.id}
+                    onClick={() => {
+                      switchTo(u.id);
+                      router.replace(`/${u.role}`);
+                    }}
+                    className="btn-ghost w-full justify-between px-3 py-2.5"
+                  >
+                    <span className="truncate">{u.name}</span>
+                    <span className="text-xs font-normal capitalize text-slate-500">{u.role}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-slate-400">
+                Each tab keeps its own login, so you can have admin, rep and executive open side by side.
+              </p>
+            </div>
+          )}
 
           <div className="mt-8">
             <p className="mb-2 text-xs font-medium uppercase tracking-wider text-slate-400">Demo accounts</p>

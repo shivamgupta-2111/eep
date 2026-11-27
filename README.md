@@ -49,7 +49,17 @@ Hover over Warehouse in the sidebar and a popup shows the three sections.
 **Selling**
 
 - Selling dashboard, Customers, Quotation, Sales Invoice, Delivery Note.
-- Reports: Sales Analytics, Sales Register.
+- Reports: Sales Analytics, Sales Register (counter bills included).
+
+**Point of Sale** (sidebar → Point of Sale, or the POS tab on a rep's phone)
+
+- Two counters out of the box: Grocery Counter (sells from the grocery shelf) and Bright Idea Counter. Each is a POS Profile with its warehouse, price list, payment modes (Cash, UPI, Card and the account each goes to), the most discount a rep can give, and whether credit sales are allowed.
+- Open a shift with the cash in the drawer, then ring up bills: tap items, search, type or scan a barcode (USB scanner or phone camera). F2 jumps to search and F9 opens payment.
+- Line and bill discounts (reps are capped by the profile), split payments, quick cash buttons with change, an 80 mm receipt to print, and holding a bill to serve the next customer.
+- Returns against any earlier bill. You can only return what's still left on it, and the refund matches what the customer actually paid.
+- Close the shift by counting the drawer. Any difference is booked to Cash Over / Short, and a Z report prints.
+- Shelf prices are MRP, so GST is inside the price. Each bill posts sales, CGST/SGST, round off and cost of goods to the ledger, takes stock off the shelf, and counts towards the cashier's sales target.
+- POS Register report: by bill, day, cashier, counter, payment mode or item. Executives can see it too.
 
 **Items**: Items, Item Groups and Price Lists (Standard Selling, Wholesale, Standard Buying).
 
@@ -69,7 +79,7 @@ Documents follow Draft → Submitted → Cancelled. Submitting posts to the gene
 
 **Rep side** (mostly used on phones, so there's a bottom tab bar)
 
-- Scan, My tasks, Quick entry, Stock count, Shift handover, My performance.
+- Point of Sale, Scan, My tasks, Quick entry, Stock count, Shift handover, My performance.
 - Stock entries, delivery notes, pick lists, packing slips, material requests and purchase receipts. Reps can't see accounting.
 
 **Executive side** (view only)

@@ -206,3 +206,28 @@ body {
     z-index: 2;
   }
 }
+
+/* POS: print only the receipt block */
+@media print {
+  html.print-receipt body * {
+    visibility: hidden !important;
+  }
+  html.print-receipt #pos-receipt,
+  html.print-receipt #pos-receipt * {
+    visibility: visible !important;
+  }
+  html.print-receipt #pos-receipt {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 76mm;
+    max-width: none;
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
