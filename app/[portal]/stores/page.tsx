@@ -5,7 +5,8 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, ArrowRight, Boxes, PackagePlus, Store as StoreIcon, Truck } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { STAGES, isOpen, storeSummary, stores, transfers } from "@/lib/erp/stores";
-import { binQty } from "@/lib/erp/ledger";
+import { binQty, recs } from "@/lib/erp/ledger";
+import { receiveBack } from "@/lib/erp/storeOps";
 import { fmtMoney } from "@/lib/utils";
 import { NoAccess, PageHeader, StatCard } from "@/components/ui";
 import { STAGE_HINT, TransferCard } from "@/components/stores/bits";
@@ -13,7 +14,8 @@ import { STAGE_HINT, TransferCard } from "@/components/stores/bits";
 const COLS = [...STAGES.slice(0, 4), "Done"] as const;
 
 export default function StoresBoard() {
-  const { data, user } = useStore();
+  const { data, user, run } = useStore();
+  const backs = recs(data, "store-return").filter((r) => r.stage === "On the way back");
   const [storeFilter, setStoreFilter] = useState("");
   const base = `/${user!.role}`;
   const all = useMemo(() => transfers(data).filter((t) => t.docstatus === 1), [data]);
@@ -158,6 +160,39 @@ export default function StoresBoard() {
         </div>
       </div>
 
+      {/* stock coming back */}
+      {backs.length > 0 && (
+        <div className="card p-4">
+          <h2 className="font-semibold">Coming back from stores ({backs.length})</h2>
+          <p className="mb-3 text-xs text-slate-500">
+            Stock a store has sent back. Receive it when it reaches the warehouse.
+          </p>
+          <ul className="divide-y divide-slate-100">
+            {backs.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center gap-3 py-2.5 text-sm">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">
+                    {r.name} · {r.storeName}
+                  </p>
+                  <p className="truncate text-xs text-slate-500">
+                    {(r.rows ?? []).map((x) => `${x.itemName} ×${x.qty}`).join(", ")} · {r.reason}
+                  </p>
+                </div>
+                <span className="tabular-nums">{fmtMoney(r.totalValue)}</span>
+                {(user!.role === "admin" || user!.role === "rep") && (
+                  <button
+                    className="btn-primary px-3 py-1.5 text-xs"
+                    onClick={() => run((d) => receiveBack(d, user!, r.id))}
+                  >
+                    Receive at warehouse
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {/* stores */}
       <div>
         <h2 className="mb-3 font-semibold">The stores</h2>
@@ -192,7 +227,9 @@ export default function StoresBoard() {
                   </div>
                 </dl>
                 <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
-                  {sum.low > 0 && <span className="badge bg-amber-50 text-amber-800">{sum.low} low or out</span>}
+                  {sum.low > 0 && (
+                    <span className="badge bg-amber-50 text-amber-800">{sum.low} low or out</span>
+                  )}
                   {sum.open > 0 && (
                     <span className="badge bg-sky-50 text-sky-700">
                       {sum.open} open transfer{sum.open > 1 ? "s" : ""}

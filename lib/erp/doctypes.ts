@@ -3177,6 +3177,163 @@ const STORE_TRANSFER: DocType = {
   edit: ["admin"],
 };
 
+/* ---------- store back office (created from the store screens, listed here) ---------- */
+
+const listOnly = (
+  key: string,
+  label: string,
+  plural: string,
+  prefix: string,
+  description: string,
+  list: DocType["list"],
+  fields: Field[],
+  tables: DocType["tables"] = [],
+): DocType => ({
+  key,
+  label,
+  plural,
+  module: "Stock",
+  prefix,
+  submittable: true,
+  description,
+  title: (r) => r.storeName ?? r.store,
+  fields,
+  tables,
+  list,
+  status: (d, r) =>
+    r.stage
+      ? { label: r.stage, tone: r.stage === "On the way back" ? "info" : "good" }
+      : { label: r.kind ?? "Posted", tone: "good" },
+  view: ["admin", "executive"],
+  edit: [],
+});
+
+const STORE_COUNT = listOnly(
+  "store-count",
+  "Store Stock Count",
+  "Store Stock Counts",
+  "SCNT",
+  "Shelf counts at the stores. Differences are adjusted in the store's stock and booked to Stock Adjustment.",
+  [
+    { key: "storeName", label: "Store" },
+    { key: "countedBy", label: "Counted by" },
+    { key: "postingDate", label: "Date", date: true },
+    { key: "lossValue", label: "Loss", money: true },
+  ],
+  [
+    f("storeName", "Store", "readonly"),
+    f("postingDate", "Date", "readonly"),
+    f("countedBy", "Counted by", "readonly"),
+    f("mismatches", "Items different", "readonly"),
+    f("gainValue", "Found (value)", "readonly"),
+    f("lossValue", "Missing (value)", "readonly"),
+    f("note", "Note", "readonly"),
+  ],
+  [
+    {
+      key: "rows",
+      label: "Items",
+      fields: [
+        f("itemName", "Item", "readonly"),
+        f("systemQty", "System", "readonly"),
+        f("countedQty", "Counted", "readonly"),
+        f("diff", "Difference", "readonly"),
+        f("value", "Value", "readonly"),
+      ],
+    },
+  ],
+);
+const STORE_WRITEOFF = listOnly(
+  "store-writeoff",
+  "Store Write-off",
+  "Store Write-offs",
+  "SWO",
+  "Damaged, expired or missing goods taken off a store's stock.",
+  [
+    { key: "storeName", label: "Store" },
+    { key: "reason", label: "Reason" },
+    { key: "postingDate", label: "Date", date: true },
+    { key: "totalValue", label: "Value", money: true },
+  ],
+  [
+    f("storeName", "Store", "readonly"),
+    f("postingDate", "Date", "readonly"),
+    f("reason", "Reason", "readonly"),
+    f("by", "By", "readonly"),
+    f("totalValue", "Value", "readonly"),
+    f("note", "Note", "readonly"),
+  ],
+  [
+    {
+      key: "rows",
+      label: "Items",
+      fields: [
+        f("itemName", "Item", "readonly"),
+        f("qty", "Qty", "readonly"),
+        f("rate", "Cost", "readonly"),
+        f("value", "Value", "readonly"),
+      ],
+    },
+  ],
+);
+const STORE_RETURN = listOnly(
+  "store-return",
+  "Store Return",
+  "Store Returns",
+  "SRET",
+  "Stock a store sends back to the warehouse.",
+  [
+    { key: "storeName", label: "Store" },
+    { key: "reason", label: "Reason" },
+    { key: "postingDate", label: "Date", date: true },
+    { key: "totalValue", label: "Value", money: true },
+  ],
+  [
+    f("storeName", "Store", "readonly"),
+    f("postingDate", "Date", "readonly"),
+    f("reason", "Reason", "readonly"),
+    f("stage", "Stage", "readonly"),
+    f("sentBy", "Sent by", "readonly"),
+    f("receivedBy", "Received by", "readonly"),
+    f("note", "Note", "readonly"),
+  ],
+  [
+    {
+      key: "rows",
+      label: "Items",
+      fields: [
+        f("itemName", "Item", "readonly"),
+        f("qty", "Qty", "readonly"),
+        f("toWarehouse", "Back to", "readonly"),
+        f("value", "Value", "readonly"),
+      ],
+    },
+  ],
+);
+const STORE_CASH = listOnly(
+  "store-cash",
+  "Store Cash Entry",
+  "Store Cash Entries",
+  "SCE",
+  "Expenses paid from a store's cash, and cash taken to the bank.",
+  [
+    { key: "storeName", label: "Store" },
+    { key: "category", label: "What" },
+    { key: "postingDate", label: "Date", date: true },
+    { key: "amount", label: "Amount", money: true },
+  ],
+  [
+    f("storeName", "Store", "readonly"),
+    f("postingDate", "Date", "readonly"),
+    f("kind", "Type", "readonly"),
+    f("category", "What", "readonly"),
+    f("amount", "Amount", "readonly"),
+    f("reference", "Reference", "readonly"),
+    f("by", "By", "readonly"),
+    f("note", "Note", "readonly"),
+  ],
+);
+
 export const DOCTYPES: Record<string, DocType> = Object.fromEntries(
   [
     SALES_INVOICE,
@@ -3210,6 +3367,10 @@ export const DOCTYPES: Record<string, DocType> = Object.fromEntries(
     POS_CLOSING,
     STORE,
     STORE_TRANSFER,
+    STORE_COUNT,
+    STORE_WRITEOFF,
+    STORE_RETURN,
+    STORE_CASH,
   ].map((x) => [x.key, x]),
 );
 

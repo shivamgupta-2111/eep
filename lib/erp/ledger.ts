@@ -24,7 +24,13 @@ export const isOutsideWh = (wh: string) => wh === WH.transit || /^WH-S\d+$/.test
 const binKey = (code: string, wh: string) => `${code}|${wh}`;
 export const binQty = (d: ErpData, code: string, wh: string) => d.erp.bins?.[binKey(code, wh)] ?? 0;
 /** internal moves don't change the moving-average cost */
-const INTERNAL_MOVES = new Set(["Stock Entry Transfer", "Store Transfer", "Store Transfer Loss"]);
+const INTERNAL_MOVES = new Set([
+  "Stock Entry Transfer",
+  "Store Transfer",
+  "Store Transfer Loss",
+  "Store Stock Count",
+  "Store Write-off",
+]);
 
 export const SALES_ACC: Record<Section, string> = {
   grocery: "sales-grocery",

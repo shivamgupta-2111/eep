@@ -363,12 +363,38 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
       ? [
           { items: [{ label: "Dashboard", href: base, icon: LayoutDashboard }] },
           {
-            title: myStore?.storeName ?? "My store",
+            title: "Selling",
             items: [
               { label: "Point of Sale", href: `${base}/pos`, icon: Store },
+              { label: "Sales & bills", href: `${base}/stores/${myStore?.id ?? ""}/sales`, icon: Receipt },
+            ],
+          },
+          {
+            title: "Buying",
+            items: [
               { label: "Request stock", href: `${base}/stores/new`, icon: PackagePlus },
               { label: "Deliveries", href: `${base}/stores/transfers`, icon: Truck, badge: incoming },
-              { label: "Store stock", href: `${base}/stores/${myStore?.id ?? ""}`, icon: Boxes },
+            ],
+          },
+          {
+            title: "Stock",
+            items: [
+              { label: "Store stock", href: `${base}/stores/${myStore?.id ?? ""}/stock`, icon: Boxes },
+              {
+                label: "Stock count",
+                href: `${base}/stores/${myStore?.id ?? ""}/count`,
+                icon: ClipboardCheck,
+              },
+            ],
+          },
+          {
+            title: "Accounting",
+            items: [
+              {
+                label: "Cash, expenses & P&L",
+                href: `${base}/stores/${myStore?.id ?? ""}/accounts`,
+                icon: BookOpen,
+              },
             ],
           },
         ]
@@ -478,7 +504,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
           { label: "POS", href: `${base}/pos`, icon: Store },
           { label: "Request", href: `${base}/stores/new`, icon: PackagePlus },
           { label: "Deliveries", href: `${base}/stores/transfers`, icon: Truck, badge: incoming },
-          { label: "Stock", href: `${base}/stores/${myStore?.id ?? ""}`, icon: Boxes },
+          { label: "Stock", href: `${base}/stores/${myStore?.id ?? ""}/stock`, icon: Boxes },
         ]
       : [
           { label: "Tasks", href: `${base}/tasks`, icon: CheckSquare, badge: myOpenTasks },

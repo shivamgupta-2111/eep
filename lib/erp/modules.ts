@@ -228,6 +228,7 @@ export function executiveAllowed(path: string) {
   // path is everything after /executive
   if (path === "" || path === "/") return true;
   if (path === "/stores" || /^\/stores\/(transfer\/)?[\w-]+$/.test(path)) return !path.endsWith("/new");
+  if (/^\/stores\/[\w-]+\/(sales|stock|count|accounts)$/.test(path)) return true;
   const m = path.match(/^\/report\/([\w-]+)/);
   if (m) return EXECUTIVE_LINKS.some((g) => g.links.some((l) => l.href === `report/${m[1]}`));
   return false;
@@ -238,5 +239,5 @@ export function storeAllowed(path: string, storeId?: string) {
   if (path === "" || path === "/" || path === "/pos") return true;
   if (path === "/stores/new" || path === "/stores/transfers" || path.startsWith("/stores/transfer/"))
     return true;
-  return !!storeId && path === `/stores/${storeId}`;
+  return !!storeId && (path === `/stores/${storeId}` || path.startsWith(`/stores/${storeId}/`));
 }

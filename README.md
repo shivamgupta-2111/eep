@@ -64,6 +64,11 @@ Hover over Warehouse in the sidebar and a popup shows the three sections.
 - The pipeline board shows every open transfer by stage, urgent first, with how long each has waited, plus a card per store (stock, 7-day sales, low items, till open or closed).
 - The store page shows stock in the store, what's on the way, counter sales for 14 days and low items. "Add items running low" fills a request in one tap.
 - Reports: Store Transfers (fill rate, delivery time, losses, by transfer/store/item) and Profitability Analysis grouped by Store.
+- Each store has its own back office (tabs Overview, Sales, Stock, Stock count, Accounts). The store manager's menu is split into Selling, Buying, Stock and Accounting.
+  - **Sales:** sales by day, best sellers, cashiers, every bill (with receipt) and every till shift (with Z report).
+  - **Stock:** what's in the store and every movement. Write off damaged or expired goods, or send stock back to the warehouse (the warehouse receives it from Stores & dispatch).
+  - **Stock count:** count the shelves (blind count optional). Posting sets the store's stock and books the difference to Stock Adjustment.
+  - **Accounts:** each store has its own cash account ("Cash - <store>" under Cash at Stores), fed by its till's cash sales. You can enter expenses paid from the drawer and deposits to the bank. There is a cash book with a running balance and a store P&L.
 
 **Point of Sale** (sidebar → Point of Sale, or the POS tab on a rep's phone)
 

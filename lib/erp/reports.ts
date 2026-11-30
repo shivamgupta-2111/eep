@@ -1,5 +1,6 @@
 import type { ErpData, Role } from "../types";
 import type { Account, GLEntry } from "./types";
+import { storePL, storeVouchers } from "./storeOps";
 import { isoDate, today } from "../utils";
 import {
   CC,
@@ -740,46 +741,36 @@ const profitability: ReportDef = {
     const g = glIn(d, { ...f, costCenter: "all" });
     const rows: Record<string, any>[] = [];
     if (f.groupBy === "Store") {
-      // counter bills belong to the store whose till took them; transfer losses to the store they were going to
-      const storeOfProfile = new Map(
-        recs(d, "pos-profile").map((p) => [p.name, p.storeId as string | undefined]),
-      );
-      const storeName = new Map(recs(d, "store").map((s) => [s.id, s.storeName as string]));
-      const owner = new Map<string, string>();
-      for (const b of recs(d, "pos-invoice")) {
-        const sid = storeOfProfile.get(b.posProfile);
-        if (sid) owner.set(b.name, storeName.get(sid) ?? sid);
-      }
-      for (const t of recs(d, "store-transfer")) owner.set(t.name, t.storeName);
-      const m = new Map<string, { revenue: number; cogs: number; loss: number }>();
-      for (const e of g) {
-        const isSale = e.account.startsWith("sales-");
-        if (!isSale && e.account !== "cogs" && e.account !== "stock-adj") continue;
-        const who = owner.get(e.voucherNo) ?? "Warehouse & wholesale";
-        const r = m.get(who) ?? { revenue: 0, cogs: 0, loss: 0 };
-        if (isSale) r.revenue += e.credit - e.debit;
-        else if (e.account === "cogs") r.cogs += e.debit - e.credit;
-        else if (owner.has(e.voucherNo)) r.loss += e.debit - e.credit;
-        else r.cogs += e.debit - e.credit;
-        m.set(who, r);
-      }
-      for (const [name, r] of m)
+      // each store's own vouchers (bills, deliveries, counts, write-offs, cash); everything else is the warehouse
+      const owned = new Set<string>();
+      for (const st of recs(d, "store")) {
+        for (const v of storeVouchers(d, st)) owned.add(v);
+        const pl = storePL(d, st, f.from, f.to);
         rows.push({
-          name,
-          revenue: r.revenue,
-          cogs: r.cogs,
-          gross: r.revenue - r.cogs,
-          margin: r.revenue ? ((r.revenue - r.cogs) / r.revenue) * 100 : 0,
-          indirect: r.loss,
-          net: r.revenue - r.cogs - r.loss,
+          name: st.storeName,
+          revenue: pl.sales,
+          cogs: pl.cogs,
+          gross: pl.gross,
+          margin: pl.sales ? (pl.gross / pl.sales) * 100 : 0,
+          indirect: pl.losses + pl.totalExpenses,
+          net: pl.net,
         });
-      rows.sort((a, b) =>
-        a.name === "Warehouse & wholesale"
-          ? 1
-          : b.name === "Warehouse & wholesale"
-            ? -1
-            : b.revenue - a.revenue,
-      );
+      }
+      rows.sort((a, b) => b.revenue - a.revenue);
+      let revenue = 0;
+      let cogs = 0;
+      for (const e of g) {
+        if (owned.has(e.voucherNo)) continue;
+        if (e.account.startsWith("sales-")) revenue += e.credit - e.debit;
+        else if (e.account === "cogs") cogs += e.debit - e.credit;
+      }
+      rows.push({
+        name: "Warehouse & wholesale",
+        revenue,
+        cogs,
+        gross: revenue - cogs,
+        margin: revenue ? ((revenue - cogs) / revenue) * 100 : 0,
+      });
     } else if (f.groupBy === "Customer") {
       const vp = voucherParties(d);
       const m = new Map<string, { revenue: number; cogs: number }>();
@@ -850,7 +841,7 @@ const profitability: ReportDef = {
           : [
               {
                 key: "indirect",
-                label: f.groupBy === "Store" ? "Lost in transit" : "Other expenses",
+                label: f.groupBy === "Store" ? "Store losses & expenses" : "Other expenses",
                 type: "money" as const,
               },
               { key: "net", label: "Net profit", type: "money" as const },

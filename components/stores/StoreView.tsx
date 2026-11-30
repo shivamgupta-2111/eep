@@ -1,32 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { MapPin, PackagePlus, Phone, Search, Store as StoreIcon, Truck, UserRound } from "lucide-react";
+import { useMemo } from "react";
+import { MapPin, PackagePlus, Phone, Store as StoreIcon, Truck, UserRound } from "lucide-react";
 import type { Rec } from "@/lib/erp/types";
 import { useStore } from "@/lib/store";
 import { getRec, recs } from "@/lib/erp/ledger";
-import { storeStock, storeSummary, transfers } from "@/lib/erp/stores";
-import { SECTION_META, fmtDateTime, fmtMoney } from "@/lib/utils";
-import { Badge, StatCard, TabButtons } from "@/components/ui";
+import { storeSummary, transfers } from "@/lib/erp/stores";
+import { fmtDateTime, fmtMoney } from "@/lib/utils";
+import { StatCard } from "@/components/ui";
 import { BarChartBox } from "@/components/charts";
 import { TransferCard } from "./bits";
-
-type Tab = "all" | "low" | "grocery" | "bright-idea" | "raw-material";
+import StockTable from "./StockTable";
 
 export default function StoreView({ st, dashboard = false }: { st: Rec; dashboard?: boolean }) {
   const { data, user } = useStore();
   const base = `/${user!.role}`;
-  const [tab, setTab] = useState<Tab>(dashboard ? "low" : "all");
-  const [q, setQ] = useState("");
   const sum = storeSummary(data, st);
-  const stock = useMemo(() => storeStock(data, st), [data, st]);
   const canRequest = user!.role === "admin" || (user!.role === "store" && user!.storeId === st.id);
-
-  const shown = stock
-    .filter((x) => (tab === "all" ? true : tab === "low" ? x.qty <= x.low : x.section === tab))
-    .filter((x) => !q || `${x.name} ${x.code}`.toLowerCase().includes(q.toLowerCase()))
-    .sort((a, b) => a.qty / Math.max(1, a.low) - b.qty / Math.max(1, b.low));
 
   // 14 days of counter sales
   const sales = useMemo(() => {
@@ -160,87 +151,7 @@ export default function StoreView({ st, dashboard = false }: { st: Rec; dashboar
         </div>
       </div>
 
-      <div className="card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
-          <h2 className="font-semibold">Stock in the store</h2>
-          <div className="relative">
-            <Search size={15} className="absolute left-3 top-2.5 text-slate-400" />
-            <input
-              className="input w-56 py-1.5 pl-8"
-              placeholder="Search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-          </div>
-        </div>
-        <div className="border-b border-slate-100 px-4 py-2">
-          <TabButtons
-            tabs={[
-              { id: "all" as Tab, label: "All", count: stock.length },
-              { id: "low" as Tab, label: "Low or out", count: stock.filter((x) => x.qty <= x.low).length },
-              { id: "grocery" as Tab, label: "Grocery" },
-              { id: "bright-idea" as Tab, label: "Bright Idea" },
-              { id: "raw-material" as Tab, label: "Raw Material" },
-            ]}
-            active={tab}
-            onChange={setTab}
-          />
-        </div>
-        <div className="overflow-x-auto">
-          <table className="rtable min-w-full text-sm">
-            <thead>
-              <tr>
-                <th className="th">Item</th>
-                <th className="th">Section</th>
-                <th className="th text-right">In store</th>
-                <th className="th text-right">On the way</th>
-                <th className="th text-right">Value</th>
-                <th className="th">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {shown.map((x) => (
-                <tr key={x.code}>
-                  <td className="td">
-                    <p className="font-medium">{x.name}</p>
-                    <p className="text-xs text-slate-500">{x.code}</p>
-                  </td>
-                  <td className="td">
-                    <span className="flex items-center gap-1.5 text-slate-600">
-                      <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ background: SECTION_META[x.section as "grocery"].color }}
-                      />
-                      {SECTION_META[x.section as "grocery"].label}
-                    </span>
-                  </td>
-                  <td className="td text-right font-medium tabular-nums">
-                    {x.qty.toLocaleString("en-IN")} {x.uom}
-                  </td>
-                  <td className="td text-right tabular-nums text-slate-500">{x.incoming || "—"}</td>
-                  <td className="td text-right tabular-nums">{fmtMoney(x.value)}</td>
-                  <td className="td">
-                    {x.qty <= 0 ? (
-                      <Badge tone="danger">Out</Badge>
-                    ) : x.qty <= x.low ? (
-                      <Badge tone="warn">Low</Badge>
-                    ) : (
-                      <Badge tone="good">OK</Badge>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {!shown.length && (
-                <tr>
-                  <td className="td text-slate-500" colSpan={6}>
-                    Nothing here.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <StockTable st={st} initial={dashboard ? "low" : "all"} />
       {sum.openShift && (
         <p className="text-xs text-slate-400">
           Till opened by {sum.openShift.cashier} at {fmtDateTime(sum.openShift.periodStart)}.

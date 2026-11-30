@@ -5,7 +5,7 @@ import type { ErpAction, ErpData, Role, Section, User } from "./types";
 import { buildSeed } from "./seed";
 import { performAction, pushActivity, submitInDraft } from "./actions";
 
-const DATA_KEY = "erp-data-v5";
+const DATA_KEY = "erp-data-v6";
 // each browser tab keeps its own login (sessionStorage), so admin, rep and executive
 // can be open side by side. The last login per role is remembered for new tabs.
 const SESSION_KEY = "erp-session-v1";

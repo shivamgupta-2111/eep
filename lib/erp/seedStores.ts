@@ -5,7 +5,8 @@ import { addDays, isoDate, today } from "../utils";
 import { DOCTYPES, newRec, saveRec, submitRec } from "./doctypes";
 import { WH, getRec, legacyQty, recs } from "./ledger";
 import { posItems } from "./pos";
-import { approve, dispatch, pack, receive, reject, requestStock, transferById } from "./stores";
+import { approve, dispatch, pack, receive, reject, requestStock, storeStock, transferById } from "./stores";
+import { cashInHand, postStoreCount, receiveBack, sendBack, storeCashEntry, writeOff } from "./storeOps";
 
 const STORES: [string, string, string, string][] = [
   ["Connaught Place", "New Delhi", "Neha Gupta", "N-14, Inner Circle, Connaught Place"],
@@ -54,12 +55,30 @@ export function seedStores(d: ErpData, rnd: () => number) {
     section: "transit",
     address: "On the road to stores",
   });
+  d.erp.accounts.push({
+    id: "store-cash",
+    name: "Cash at Stores",
+    number: "1115",
+    parent: "current-assets",
+    isGroup: true,
+    rootType: "Asset",
+    accountType: "",
+  });
   const managers: User[] = [];
   STORES.forEach(([area, city, manager, address], i) => {
     const code = `S${String(i + 1).padStart(2, "0")}`;
     const id = `store-${code.toLowerCase()}`;
     const wh = `WH-${code}`;
     const storeName = `${area} Store`;
+    d.erp.accounts.push({
+      id: `cash-${code.toLowerCase()}`,
+      name: `Cash - ${storeName}`,
+      number: `1115${i + 1}`,
+      parent: "store-cash",
+      isGroup: false,
+      rootType: "Asset",
+      accountType: "Cash",
+    });
     recs(d, "warehouse").push({ id: wh, name: wh, warehouseName: `${storeName}`, section: "store", address });
     recs(d, "store").push({
       id,
@@ -85,7 +104,7 @@ export function seedStores(d: ErpData, rnd: () => number) {
       allowCredit: false,
       disabled: false,
       payments: [
-        { mode: "Cash", account: "cash", isDefault: true },
+        { mode: "Cash", account: `cash-${code.toLowerCase()}`, isDefault: true },
         { mode: "UPI", account: "hdfc", isDefault: false },
         { mode: "Card", account: "hdfc", isDefault: false },
       ],
@@ -235,6 +254,128 @@ export function seedStores(d: ErpData, rnd: () => number) {
       );
     });
 
+  // back office: expenses, bank deposits, a shelf count, write-offs and returns
+  storeList.forEach((st, s) => {
+    const mgr = managers[s];
+    const sid = st.id;
+    const deposit = (n: number) => {
+      const cash = cashInHand(d, st, day(n));
+      if (cash > 2000)
+        ok(
+          storeCashEntry(
+            d,
+            mgr,
+            sid,
+            {
+              kind: "Deposit",
+              amount: Math.floor((cash * 0.7) / 100) * 100,
+              bank: "hdfc",
+              reference: `DEP${int(10000, 99999)}`,
+            },
+            at(n, 18, 30),
+          ),
+          "deposit",
+        );
+    };
+    // in date order, the way a manager would enter them
+    ok(
+      storeCashEntry(
+        d,
+        mgr,
+        sid,
+        {
+          kind: "Expense",
+          amount: int(3, 9) * 100,
+          category: "Tea & staff welfare",
+          note: "Week's tea and water",
+        },
+        at(5, 12),
+      ),
+      "expense",
+    );
+    deposit(5);
+    ok(
+      storeCashEntry(
+        d,
+        mgr,
+        sid,
+        { kind: "Expense", amount: int(2, 5) * 100, category: "Cleaning & supplies", note: "Phenyl, brooms" },
+        at(2, 11),
+      ),
+      "expense",
+    );
+    deposit(2);
+    if (s % 2 === 0) {
+      const cash = cashInHand(d, st, day(1));
+      const bill = Math.min(int(18, 35) * 100, Math.floor((cash * 0.8) / 100) * 100);
+      if (bill > 0)
+        ok(
+          storeCashEntry(
+            d,
+            mgr,
+            sid,
+            {
+              kind: "Expense",
+              amount: bill,
+              category: "Electricity",
+              reference: `BSES-${int(100000, 999999)}`,
+            },
+            at(1, 16),
+          ),
+          "expense",
+        );
+    }
+    const stock = storeStock(d, st).filter((x) => x.qty > 3);
+    const counted = Object.fromEntries(
+      shuffle(stock)
+        .slice(0, 8)
+        .map((x) => [x.code, rnd() < 0.3 ? Math.max(0, x.qty - int(1, 2)) : x.qty]),
+    );
+    ok(postStoreCount(d, mgr, sid, counted, "Weekly shelf count", at(3, 20)), "count");
+  });
+  {
+    const st = storeList[1];
+    const x = storeStock(d, st).filter((y) => y.section === "grocery" && y.qty > 3)[0];
+    if (x)
+      ok(
+        writeOff(
+          d,
+          managers[1],
+          st.id,
+          [{ itemCode: x.code, qty: 2 }],
+          "Damaged",
+          "Packs torn in the rack",
+          at(2, 15),
+        ),
+        "write-off",
+      );
+    const st2 = storeList[4];
+    const y = storeStock(d, st2).filter((z) => z.qty > 3)[0];
+    if (y)
+      ok(
+        writeOff(d, managers[4], st2.id, [{ itemCode: y.code, qty: 1 }], "Expired", "", at(1, 10)),
+        "write-off",
+      );
+    const back = (s: number, n: number, receive: boolean) => {
+      const items = storeStock(d, storeList[s])
+        .filter((z) => z.qty > 6)
+        .slice(0, 2);
+      if (!items.length) return;
+      const res = sendBack(
+        d,
+        managers[s],
+        storeList[s].id,
+        items.map((z) => ({ itemCode: z.code, qty: z.uom === "Kg" || z.uom === "kg" ? 5 : 1 })),
+        { reason: "Slow seller, not moving", vehicleNo: "DL 1LC 4521" },
+        at(n, 17),
+      );
+      if (ok(res, "send back") && receive && "name" in res)
+        ok(receiveBack(d, rep, res.name, at(n - 1, 11)), "receive back");
+    };
+    back(2, 4, true);
+    back(5, 0, false);
+  }
+
   flow(0, 1, "In transit", { priority: "Urgent", notes: "Diwali stock-up" });
   flow(5, 2, "In transit");
   flow(1, 0, "Packed");
@@ -245,7 +386,7 @@ export function seedStores(d: ErpData, rnd: () => number) {
   flow(7, 3, "Rejected", { notes: "Extra order" });
   flow(7, 2, "Received");
 
-  if (fails.length && typeof console !== "undefined") console.warn("seed stores:", fails.slice(0, 6));
+  if (fails.length && typeof console !== "undefined") console.warn("seed stores:", fails.slice(0, 12));
   return fails;
 }
 
@@ -310,7 +451,7 @@ function posShift(
     const total = r.roundedTotal;
     r.payments =
       int(0, 9) < 5
-        ? [{ mode: "Cash", account: "cash", amount: Math.ceil(total / 50) * 50 }]
+        ? [{ mode: "Cash", account: prof.payments[0].account, amount: Math.ceil(total / 50) * 50 }]
         : [{ mode: int(0, 4) ? "UPI" : "Card", account: "hdfc", amount: total }];
     run("pos-invoice", r);
   }

@@ -711,7 +711,7 @@ export function buildSeed(): ErpData {
   ];
 
   const data: ErpData = {
-    version: 5,
+    version: 6,
     erp: { accounts: [], gl: [], sle: [], records: {}, clearance: {}, counters: {} },
     settings: {
       firmName: "Sharma Warehousing Pvt Ltd",
