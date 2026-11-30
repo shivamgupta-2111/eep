@@ -5,7 +5,7 @@ import type { ErpAction, ErpData, Role, Section, User } from "./types";
 import { buildSeed } from "./seed";
 import { performAction, pushActivity, submitInDraft } from "./actions";
 
-const DATA_KEY = "erp-data-v4";
+const DATA_KEY = "erp-data-v5";
 // each browser tab keeps its own login (sessionStorage), so admin, rep and executive
 // can be open side by side. The last login per role is remembered for new tabs.
 const SESSION_KEY = "erp-session-v1";
@@ -157,7 +157,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const remembered = useMemo(() => {
-    const ids = [...new Set((["admin", "rep", "executive"] as Role[]).map((r) => last[r]).filter(Boolean))];
+    const ids = [...new Set((["admin", "rep", "store", "executive"] as Role[]).map((r) => last[r]).filter(Boolean))];
     return ids.map((id) => data.users.find((u) => u.id === id && u.active)).filter((u): u is User => !!u);
   }, [last, data.users]);
 

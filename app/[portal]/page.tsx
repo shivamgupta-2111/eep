@@ -22,6 +22,15 @@ import {
 } from "lucide-react";
 import MyRequests from "@/components/MyRequests";
 import ExecutiveDashboard from "@/components/erp/ExecutiveDashboard";
+import StoreView from "@/components/stores/StoreView";
+import { storeOfUser } from "@/lib/erp/stores";
+
+function StoreHome() {
+  const { data, user } = useStore();
+  const st = storeOfUser(data, user!);
+  if (!st) return <p className="text-sm text-slate-500">You're not linked to a store yet. Ask an admin.</p>;
+  return <StoreView st={st} dashboard />;
+}
 import { Progress } from "@/components/PerformanceView";
 import { poOverdue, poValue, repStats } from "@/lib/perf";
 import { useStore } from "@/lib/store";
@@ -33,6 +42,7 @@ import { useAlerts } from "@/components/Shell";
 
 export default function DashboardPage() {
   const { user } = useStore();
+  if (user!.role === "store") return <StoreHome />;
   return user!.role === "executive" ? <ExecutiveDashboard /> : <Dashboard />;
 }
 

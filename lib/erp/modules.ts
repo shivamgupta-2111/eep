@@ -86,6 +86,15 @@ export const MODULES: ModuleDef[] = [
     blurb: "Stock entries, deliveries, picking, packing, serials, batches and stock reports",
     groups: [
       {
+        title: "Stores",
+        links: [
+          page("Stores & dispatch", "stores", ["admin", "rep"]),
+          doc("store-transfer"),
+          doc("store"),
+          rep("store-transfers"),
+        ],
+      },
+      {
         title: "Transactions",
         links: [
           doc("stock-entry"),
@@ -205,14 +214,29 @@ export const EXECUTIVE_LINKS: ModGroup[] = [
   },
   {
     title: "Stock & tax",
-    links: [rep("stock-balance"), rep("stock-ageing"), rep("stock-analytics"), rep("gst-summary")],
+    links: [
+      rep("stock-balance"),
+      rep("store-transfers"),
+      rep("stock-ageing"),
+      rep("stock-analytics"),
+      rep("gst-summary"),
+    ],
   },
 ];
 
 export function executiveAllowed(path: string) {
   // path is everything after /executive
   if (path === "" || path === "/") return true;
+  if (path === "/stores" || /^\/stores\/(transfer\/)?[\w-]+$/.test(path)) return !path.endsWith("/new");
   const m = path.match(/^\/report\/([\w-]+)/);
   if (m) return EXECUTIVE_LINKS.some((g) => g.links.some((l) => l.href === `report/${m[1]}`));
   return false;
+}
+
+/** store managers: their dashboard, the POS, and their own store's pages */
+export function storeAllowed(path: string, storeId?: string) {
+  if (path === "" || path === "/" || path === "/pos") return true;
+  if (path === "/stores/new" || path === "/stores/transfers" || path.startsWith("/stores/transfer/"))
+    return true;
+  return !!storeId && path === `/stores/${storeId}`;
 }

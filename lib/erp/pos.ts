@@ -39,8 +39,17 @@ export const emptyCart = (customer = "Walk-in Customer"): Cart => ({
   billDiscountPct: 0,
 });
 
+/** shop counters for reps, the store's own counter for its manager, everything for admins */
 export const profilesFor = (d: ErpData, u: User) =>
-  recs(d, "pos-profile").filter((p) => !p.disabled && u.sections.includes(p.section as Section));
+  recs(d, "pos-profile").filter((p) =>
+    p.disabled
+      ? false
+      : u.role === "store"
+        ? p.storeId === u.storeId
+        : p.section === "all"
+          ? u.role === "admin"
+          : u.sections.includes(p.section as Section),
+  );
 
 export const openShiftOf = (d: ErpData, u: User) =>
   recs(d, "pos-opening-entry").find((x) => x.cashier === u.name && x.docstatus === 1 && x.status === "Open");
@@ -59,7 +68,7 @@ export function openShift(
 /** items a counter can sell, with price, GST and what's on hand */
 export function posItems(d: ErpData, prof: Rec) {
   return recs(d, "item")
-    .filter((i) => i.section === prof.section && !i.disabled)
+    .filter((i) => (prof.section === "all" || i.section === prof.section) && !i.disabled)
     .map((i) => ({
       code: i.name as string,
       name: i.itemName as string,

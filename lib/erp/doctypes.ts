@@ -9,6 +9,7 @@ import {
   cancelGL,
   descendants,
   getRec,
+  isOutsideWh,
   isoAdd,
   item,
   itemByRef,
@@ -46,7 +47,8 @@ export type LinkTarget =
   | "purchase-receipt"
   | "material-request"
   | "pos-profile"
-  | "pos-opening";
+  | "pos-opening"
+  | "store";
 
 export interface Field {
   key: string;
@@ -74,6 +76,8 @@ export interface MakeAction {
   map: (d: ErpData, r: Rec) => Partial<Rec>;
 }
 
+export type Tone = "good" | "warn" | "danger" | "info" | "muted";
+
 export interface DocType {
   key: string;
   label: string;
@@ -93,7 +97,7 @@ export interface DocType {
   onSave?: (d: ErpData, r: Rec, isNew: boolean) => string | null;
   onSubmit?: (d: ErpData, r: Rec, u: User) => string | null;
   onCancel?: (d: ErpData, r: Rec, u: User) => string | null;
-  status?: (d: ErpData, r: Rec) => { label: string; tone: "good" | "warn" | "danger" | "info" | "muted" };
+  status?: (d: ErpData, r: Rec) => { label: string; tone: Tone };
   makes?: MakeAction[];
   view: Role[];
   edit: Role[];
@@ -187,7 +191,13 @@ function needRows(r: Rec): string | null {
 }
 
 /** finds serial numbers to use: the typed ones, or the oldest active ones in the warehouse */
-function pickSerials(d: ErpData, code: string, wh: string, qty: number, typed: string[]): string[] | string {
+export function pickSerials(
+  d: ErpData,
+  code: string,
+  wh: string,
+  qty: number,
+  typed: string[],
+): string[] | string {
   if (typed.length) {
     if (typed.length !== qty) return `${code}: ${qty} serial numbers needed, ${typed.length} given`;
     for (const s of typed) {
@@ -2146,7 +2156,9 @@ const WAREHOUSE: DocType = {
   fields: [
     f("name", "Warehouse code", "text", { required: true }),
     f("warehouseName", "Warehouse name", "text", { required: true }),
-    f("section", "Section", "select", { options: ["grocery", "bright-idea", "raw-material"] }),
+    f("section", "Section", "select", {
+      options: ["grocery", "bright-idea", "raw-material", "store", "transit"],
+    }),
     f("address", "Address", "text", { wide: true }),
   ],
   list: [
@@ -2669,7 +2681,7 @@ const POS_PROFILE: DocType = {
   title: (r) => r.name,
   fields: [
     f("name", "Name", "text", { required: true }),
-    f("section", "Shop", "select", { options: ["grocery", "bright-idea"], required: true }),
+    f("section", "Shop", "select", { options: ["grocery", "bright-idea", "all"], required: true }),
     f("warehouse", "Sell from warehouse", "link", { link: "warehouse", required: true }),
     f("priceList", "Price list", "link", { link: "price-list-selling" }),
     f("customer", "Default customer", "link", { link: "customer" }),
@@ -2709,7 +2721,12 @@ const POS_PROFILE: DocType = {
     ],
   }),
   validate: (d, r) => {
-    if (!warehousesFor(r.section).includes(r.warehouse)) return "That warehouse isn't part of this shop";
+    if (
+      r.section === "all"
+        ? !isOutsideWh(r.warehouse) || r.warehouse === WH.transit
+        : !warehousesFor(r.section).includes(r.warehouse)
+    )
+      return "That warehouse isn't part of this shop";
     if (!r.payments?.length) return "Add at least one payment mode";
     if (r.payments.some((p: Row) => !p.mode || !p.account)) return "Every payment mode needs an account";
     return null;
@@ -2990,6 +3007,176 @@ const POS_CLOSING: DocType = {
   edit: ["admin"],
 };
 
+/* ---------- stores ---------- */
+
+export const STAGES = ["Requested", "Approved", "Packed", "In transit", "Received"] as const;
+
+const STORE: DocType = {
+  key: "store",
+  label: "Store",
+  plural: "Stores",
+  module: "Stock",
+  submittable: false,
+  description:
+    "A shop the warehouse supplies. Each store has its own stock location, cost centre and POS counter.",
+  title: (r) => r.storeName,
+  fields: [
+    f("name", "Store code", "text", { required: true }),
+    f("storeName", "Store name", "text", { required: true }),
+    f("city", "City / area", "text"),
+    f("address", "Address", "text", { wide: true }),
+    f("phone", "Phone", "text"),
+    f("manager", "Store manager", "readonly"),
+    f("warehouse", "Stock location", "readonly"),
+    f("deliveryDays", "Usual delivery time (days)", "number"),
+    f("disabled", "Closed / disabled", "check"),
+  ],
+  list: [
+    { key: "storeName", label: "Store" },
+    { key: "city", label: "Area" },
+    { key: "manager", label: "Manager" },
+    { key: "warehouse", label: "Location" },
+  ],
+  defaults: () => ({ deliveryDays: 1, disabled: false }),
+  view: ["admin", "rep", "executive"],
+  edit: ["admin"],
+};
+
+/** which warehouse a store's request is filled from */
+export const sourceWarehouse = (d: ErpData, code: string) => {
+  const sec = item(d, code)?.section;
+  return sec === "grocery" ? WH.groceryStore : sec === "bright-idea" ? WH.bright : WH.raw;
+};
+
+function computeTransfer(d: ErpData, r: Rec) {
+  r.rows ??= [];
+  let qty = 0;
+  let value = 0;
+  for (const row of r.rows) {
+    const it = item(d, row.itemCode);
+    if (it) {
+      row.itemName = it.itemName;
+      row.uom = it.uom;
+      row.section = it.section;
+      row.fromWarehouse ||= sourceWarehouse(d, row.itemCode);
+      if (!row.rate) row.rate = it.valuationRate ?? 0;
+    }
+    for (const k of ["requestedQty", "approvedQty", "pickedQty", "receivedQty", "damagedQty"])
+      if (row[k] !== undefined && row[k] !== "") row[k] = Number(row[k]) || 0;
+    const q = row.receivedQty ?? row.pickedQty ?? row.approvedQty ?? row.requestedQty ?? 0;
+    row.value = round2(q * (row.rate ?? 0));
+    qty += q;
+    value += row.value;
+  }
+  r.totalQty = qty;
+  r.totalValue = round2(value);
+}
+
+const STORE_TRANSFER: DocType = {
+  key: "store-transfer",
+  label: "Store Transfer",
+  plural: "Store Transfers",
+  module: "Stock",
+  prefix: "STR",
+  submittable: true,
+  description:
+    "Stock going from the warehouse to a store: requested, approved, packed, dispatched and received.",
+  title: (r) => `${r.storeName ?? r.store} · ${r.rows?.length ?? 0} items`,
+  fields: [
+    f("store", "Store", "link", { link: "store", required: true }),
+    f("postingDate", "Date", "date", { required: true }),
+    f("requiredBy", "Needed by", "date"),
+    f("priority", "Priority", "select", { options: ["Normal", "Urgent"] }),
+    f("stage", "Stage", "readonly"),
+    f("requestedBy", "Requested by", "readonly"),
+    f("vehicleNo", "Vehicle", "readonly", { hidden: (r) => !r.vehicleNo }),
+    f("driver", "Driver", "readonly", { hidden: (r) => !r.driver }),
+    f("notes", "Notes", "textarea", { wide: true }),
+  ],
+  tables: [
+    {
+      key: "rows",
+      label: "Items",
+      fields: [
+        f("itemCode", "Item", "link", { link: "item", width: 220 }),
+        f("itemName", "Item name", "readonly", { width: 200 }),
+        f("requestedQty", "Requested", "number", { width: 100 }),
+        f("approvedQty", "Approved", "readonly", { width: 90 }),
+        f("pickedQty", "Sent", "readonly", { width: 80 }),
+        f("receivedQty", "Received", "readonly", { width: 90 }),
+        f("damagedQty", "Damaged", "readonly", { width: 90 }),
+        f("uom", "UOM", "readonly", { width: 70 }),
+        f("fromWarehouse", "From", "readonly", { width: 110 }),
+      ],
+    },
+  ],
+  list: [
+    { key: "storeName", label: "Store" },
+    { key: "stage", label: "Stage" },
+    { key: "postingDate", label: "Date", date: true },
+    { key: "totalValue", label: "Value", money: true },
+  ],
+  defaults: (d, u) => ({
+    postingDate: today_(),
+    priority: "Normal",
+    stage: "Draft",
+    requestedBy: u.name,
+    store: u.storeId ? (getRec(d, "store", u.storeId)?.name ?? "") : "",
+    log: [],
+    rows: [],
+  }),
+  compute: (d, r) => {
+    const st = getRec(d, "store", r.store);
+    if (st) {
+      r.storeName = st.storeName;
+      r.storeId = st.id;
+      r.toWarehouse = st.warehouse;
+    }
+    if (r.docstatus === 0) for (const row of r.rows ?? []) row.requestedQty = Number(row.requestedQty) || 0;
+    computeTransfer(d, r);
+  },
+  validate: (d, r) => {
+    const e = needRows(r);
+    if (e) return e;
+    if (!getRec(d, "store", r.store)) return "Pick a store";
+    if (r.rows!.some((x) => !(x.requestedQty > 0))) return "Every item needs a quantity";
+    const codes = r.rows!.map((x) => x.itemCode);
+    if (new Set(codes).size !== codes.length) return "Each item can only be on the request once";
+    return null;
+  },
+  onSubmit: (d, r, u) => {
+    r.stage = "Requested";
+    r.requestedAt = new Date().toISOString();
+    r.log = [
+      ...(r.log ?? []),
+      { stage: "Requested", at: r.requestedAt, by: u?.name ?? r.requestedBy, note: r.notes || "" },
+    ];
+    return null;
+  },
+  onCancel: (d, r) => {
+    if (!["Requested", "Approved", "Packed"].includes(r.stage))
+      return "Stock has already left the warehouse. Receive it at the store instead.";
+    r.stage = "Cancelled";
+    return null;
+  },
+  status: (d, r) => {
+    if (r.docstatus === 2) return { label: "Cancelled", tone: "muted" };
+    if (r.docstatus === 0) return { label: "Draft", tone: "danger" };
+    const tone: Record<string, Tone> = {
+      Requested: "warn",
+      Approved: "info",
+      Packed: "info",
+      "In transit": "info",
+      Received: "good",
+      "Received with issues": "danger",
+      Rejected: "muted",
+    };
+    return { label: r.stage, tone: tone[r.stage] ?? "muted" };
+  },
+  view: ["admin", "rep", "executive"],
+  edit: ["admin"],
+};
+
 export const DOCTYPES: Record<string, DocType> = Object.fromEntries(
   [
     SALES_INVOICE,
@@ -3021,6 +3208,8 @@ export const DOCTYPES: Record<string, DocType> = Object.fromEntries(
     POS_PROFILE,
     POS_OPENING,
     POS_CLOSING,
+    STORE,
+    STORE_TRANSFER,
   ].map((x) => [x.key, x]),
 );
 
@@ -3232,7 +3421,7 @@ export function listForLink(
     case "warehouse": {
       const it = ctx?.itemCode ? item(d, ctx.itemCode) : undefined;
       return recs(d, "warehouse")
-        .filter((w) => !it || w.section === it.section)
+        .filter((w) => !it || w.section === it.section || w.section === "store")
         .map((w) => ({ value: w.name, label: w.warehouseName, hint: w.name }));
     }
     case "cost-center":
@@ -3277,6 +3466,10 @@ export function listForLink(
       return recs(d, "material-request")
         .filter((x) => x.docstatus === 1)
         .map((x) => ({ value: x.name, label: x.name }));
+    case "store":
+      return recs(d, "store")
+        .filter((x) => !x.disabled)
+        .map((x) => ({ value: x.name, label: x.storeName, hint: x.city }));
     case "pos-profile":
       return recs(d, "pos-profile")
         .filter((p) => !p.disabled)
@@ -3321,5 +3514,6 @@ export function docHref(d: ErpData, portal: string, voucherNo: string): string |
   const dt = Object.values(DOCTYPES).find((x) => x.prefix === prefix);
   if (!dt) return null;
   const r = recs(d, dt.key).find((x) => x.name === voucherNo);
+  if (r && dt.key === "store-transfer") return `/${portal}/stores/transfer/${r.id}`;
   return r ? `/${portal}/app/${dt.key}/${r.id}` : null;
 }

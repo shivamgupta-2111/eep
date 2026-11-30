@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BarChart3, ShieldCheck, UserRound } from "lucide-react";
+import { BarChart3, ShieldCheck, Store, UserRound } from "lucide-react";
 import { useStore } from "@/lib/store";
 
 export default function LoginPage() {
@@ -23,13 +23,15 @@ export default function LoginPage() {
     else router.replace(`/${u.role}`);
   };
 
-  const quick = (role: "admin" | "rep" | "executive") => {
+  const quick = (role: "admin" | "rep" | "executive" | "store") => {
     const u =
       role === "admin"
         ? login("admin@erp.com", "admin123")
         : role === "rep"
           ? login("rep@erp.com", "rep123")
-          : login("exec@erp.com", "exec123");
+          : role === "store"
+            ? login("store1@erp.com", "store123")
+            : login("exec@erp.com", "exec123");
     if (u) router.replace(`/${u.role}`);
   };
 
@@ -71,7 +73,8 @@ export default function LoginPage() {
         <div className="w-full max-w-sm">
           <h2 className="text-2xl font-semibold">Sign in</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Admins, reps and executives use the same sign-in; you&apos;ll land in your own portal.
+            Admins, reps, store managers and executives use the same sign-in; you&apos;ll land in your own
+            portal.
           </p>
           <form onSubmit={submit} className="mt-8 space-y-4">
             <label className="block">
@@ -119,14 +122,15 @@ export default function LoginPage() {
                 ))}
               </div>
               <p className="mt-2 text-xs text-slate-400">
-                Each tab keeps its own login, so you can have admin, rep and executive open side by side.
+                Each tab keeps its own login, so you can have admin, rep, store and executive open side by
+                side.
               </p>
             </div>
           )}
 
           <div className="mt-8">
             <p className="mb-2 text-xs font-medium uppercase tracking-wider text-slate-400">Demo accounts</p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={() => quick("admin")}
                 className="btn-ghost flex-col items-start justify-start gap-1 px-3 py-3"
@@ -145,6 +149,16 @@ export default function LoginPage() {
                 <span className="text-left">
                   <span className="block">Rep</span>
                   <span className="block text-xs font-normal text-slate-500">rep@erp.com</span>
+                </span>
+              </button>
+              <button
+                onClick={() => quick("store")}
+                className="btn-ghost flex-col items-start justify-start gap-1 px-3 py-3"
+              >
+                <Store size={16} />
+                <span className="text-left">
+                  <span className="block">Store manager</span>
+                  <span className="block text-xs font-normal text-slate-500">store1@erp.com</span>
                 </span>
               </button>
               <button

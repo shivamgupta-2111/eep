@@ -733,13 +733,54 @@ const profitability: ReportDef = {
   label: "Profitability Analysis",
   module: "Accounting",
   roles: ["admin", "executive"],
-  description: "Revenue, cost of goods and gross margin by section or by customer.",
+  description: "Revenue, cost of goods and gross margin by section, store or customer.",
   filters: ["from", "to", "groupBy"],
-  groupByOptions: ["Section", "Customer"],
+  groupByOptions: ["Section", "Store", "Customer"],
   run: (d, f) => {
     const g = glIn(d, { ...f, costCenter: "all" });
     const rows: Record<string, any>[] = [];
-    if (f.groupBy === "Customer") {
+    if (f.groupBy === "Store") {
+      // counter bills belong to the store whose till took them; transfer losses to the store they were going to
+      const storeOfProfile = new Map(
+        recs(d, "pos-profile").map((p) => [p.name, p.storeId as string | undefined]),
+      );
+      const storeName = new Map(recs(d, "store").map((s) => [s.id, s.storeName as string]));
+      const owner = new Map<string, string>();
+      for (const b of recs(d, "pos-invoice")) {
+        const sid = storeOfProfile.get(b.posProfile);
+        if (sid) owner.set(b.name, storeName.get(sid) ?? sid);
+      }
+      for (const t of recs(d, "store-transfer")) owner.set(t.name, t.storeName);
+      const m = new Map<string, { revenue: number; cogs: number; loss: number }>();
+      for (const e of g) {
+        const isSale = e.account.startsWith("sales-");
+        if (!isSale && e.account !== "cogs" && e.account !== "stock-adj") continue;
+        const who = owner.get(e.voucherNo) ?? "Warehouse & wholesale";
+        const r = m.get(who) ?? { revenue: 0, cogs: 0, loss: 0 };
+        if (isSale) r.revenue += e.credit - e.debit;
+        else if (e.account === "cogs") r.cogs += e.debit - e.credit;
+        else if (owner.has(e.voucherNo)) r.loss += e.debit - e.credit;
+        else r.cogs += e.debit - e.credit;
+        m.set(who, r);
+      }
+      for (const [name, r] of m)
+        rows.push({
+          name,
+          revenue: r.revenue,
+          cogs: r.cogs,
+          gross: r.revenue - r.cogs,
+          margin: r.revenue ? ((r.revenue - r.cogs) / r.revenue) * 100 : 0,
+          indirect: r.loss,
+          net: r.revenue - r.cogs - r.loss,
+        });
+      rows.sort((a, b) =>
+        a.name === "Warehouse & wholesale"
+          ? 1
+          : b.name === "Warehouse & wholesale"
+            ? -1
+            : b.revenue - a.revenue,
+      );
+    } else if (f.groupBy === "Customer") {
       const vp = voucherParties(d);
       const m = new Map<string, { revenue: number; cogs: number }>();
       for (const e of g) {
@@ -799,7 +840,7 @@ const profitability: ReportDef = {
     const isCust = f.groupBy === "Customer";
     return {
       columns: [
-        { key: "name", label: isCust ? "Customer" : "Section", width: 220 },
+        { key: "name", label: isCust ? "Customer" : f.groupBy === "Store" ? "Store" : "Section", width: 220 },
         { key: "revenue", label: "Revenue", type: "money" },
         { key: "cogs", label: "Cost of goods", type: "money" },
         { key: "gross", label: "Gross profit", type: "money" },
@@ -807,7 +848,11 @@ const profitability: ReportDef = {
         ...(isCust
           ? []
           : [
-              { key: "indirect", label: "Other expenses", type: "money" as const },
+              {
+                key: "indirect",
+                label: f.groupBy === "Store" ? "Lost in transit" : "Other expenses",
+                type: "money" as const,
+              },
               { key: "net", label: "Net profit", type: "money" as const },
             ]),
       ],
@@ -1978,6 +2023,183 @@ const posRegister: ReportDef = {
   },
 };
 
+/* ---------- stores ---------- */
+
+const storeTransfers: ReportDef = {
+  key: "store-transfers",
+  label: "Store Transfers",
+  module: "Stock",
+  roles: ["admin", "executive"],
+  description:
+    "Warehouse-to-store deliveries: how much was asked, sent and received, how long it took, and what was lost.",
+  filters: ["from", "to", "groupBy"],
+  groupByOptions: ["Transfer", "Store", "Item"],
+  run: (d, f) => {
+    const list = recs(d, "store-transfer").filter(
+      (t) => t.docstatus === 1 && t.postingDate >= f.from && t.postingDate <= f.to,
+    );
+    const sum = (t: any, k: string) =>
+      (t.rows ?? []).reduce((s: number, r: any) => s + (Number(r[k]) || 0), 0);
+    const val = (t: any, k: string) =>
+      (t.rows ?? []).reduce((s: number, r: any) => s + (Number(r[k]) || 0) * (r.rate ?? 0), 0);
+    const leadH = (t: any) =>
+      t.requestedAt && t.receivedAt
+        ? (new Date(t.receivedAt).getTime() - new Date(t.requestedAt).getTime()) / 36e5
+        : null;
+    const done = list.filter((t) => t.receivedAt);
+    const asked = done.reduce((s, t) => s + sum(t, "requestedQty"), 0);
+    const got = done.reduce((s, t) => s + sum(t, "receivedQty"), 0);
+    const leads = done.map(leadH).filter((x): x is number => x !== null);
+    const loss = done.reduce((s, t) => s + (t.lossValue ?? 0), 0);
+    const summary = [
+      { label: "Transfers", value: String(list.length) },
+      { label: "Delivered", value: String(done.length) },
+      { label: "Fill rate", value: asked ? `${Math.round((got / asked) * 100)}%` : "—" },
+      {
+        label: "Avg delivery time",
+        value: leads.length ? `${Math.round(leads.reduce((a, b) => a + b, 0) / leads.length)} h` : "—",
+      },
+      { label: "Short / damaged", value: fm(loss), tone: loss ? ("warn" as const) : ("default" as const) },
+    ];
+    const byStore = new Map<string, any>();
+    for (const t of list) {
+      const r = byStore.get(t.store) ?? {
+        store: t.storeName,
+        name: t.storeName,
+        transfers: 0,
+        open: 0,
+        requested: 0,
+        sent: 0,
+        received: 0,
+        value: 0,
+        loss: 0,
+        leads: [] as number[],
+      };
+      r.transfers++;
+      if (!t.receivedAt && !["Rejected", "Cancelled"].includes(t.stage)) r.open++;
+      r.requested += sum(t, "requestedQty");
+      r.sent += sum(t, "pickedQty");
+      r.received += sum(t, "receivedQty");
+      r.value += val(t, "receivedQty");
+      r.loss += t.lossValue ?? 0;
+      const l = leadH(t);
+      if (l !== null) r.leads.push(l);
+      byStore.set(t.store, r);
+    }
+    const chart = {
+      kind: "bar" as const,
+      xKey: "store",
+      money: true,
+      stacked: true,
+      data: [...byStore.values()].map((r) => ({
+        store: r.store.replace(" Store", ""),
+        received: Math.round(r.value),
+        loss: Math.round(r.loss),
+      })),
+      series: [
+        { key: "received", label: "Received at cost", color: C.aqua },
+        { key: "loss", label: "Short / damaged", color: C.red },
+      ],
+    };
+    const money = (k: string, label: string) => ({ key: k, label, type: "money" as const });
+    if (f.groupBy === "Store") {
+      const rows = [...byStore.values()].map((r) => ({
+        ...r,
+        fill: r.requested ? (r.received / r.requested) * 100 : 0,
+        lead: r.leads.length ? r.leads.reduce((a: number, b: number) => a + b, 0) / r.leads.length : 0,
+      }));
+      return {
+        columns: [
+          { key: "name", label: "Store", width: 190 },
+          { key: "transfers", label: "Transfers", type: "number" },
+          { key: "open", label: "Open", type: "number" },
+          { key: "requested", label: "Asked", type: "number" },
+          { key: "sent", label: "Sent", type: "number" },
+          { key: "received", label: "Received", type: "number" },
+          { key: "fill", label: "Fill rate", type: "percent" },
+          { key: "lead", label: "Avg hours", type: "number" },
+          money("value", "Received value"),
+          money("loss", "Short / damaged"),
+        ],
+        rows,
+        chart,
+        summary,
+      };
+    }
+    if (f.groupBy === "Item") {
+      const m = new Map<string, any>();
+      for (const t of list)
+        for (const r of t.rows ?? []) {
+          const x = m.get(r.itemCode) ?? {
+            name: r.itemName,
+            itemCode: r.itemCode,
+            requested: 0,
+            approved: 0,
+            sent: 0,
+            received: 0,
+            damaged: 0,
+            short: 0,
+          };
+          x.requested += Number(r.requestedQty) || 0;
+          x.approved += Number(r.approvedQty) || 0;
+          x.sent += Number(r.pickedQty) || 0;
+          x.received += Number(r.receivedQty) || 0;
+          x.damaged += Number(r.damagedQty) || 0;
+          x.short += Number(r.shortQty) || 0;
+          m.set(r.itemCode, x);
+        }
+      return {
+        columns: [
+          { key: "name", label: "Item", width: 200 },
+          { key: "itemCode", label: "Code" },
+          { key: "requested", label: "Asked", type: "number" },
+          { key: "approved", label: "Approved", type: "number" },
+          { key: "sent", label: "Sent", type: "number" },
+          { key: "received", label: "Received", type: "number" },
+          { key: "damaged", label: "Damaged", type: "number" },
+          { key: "short", label: "Short", type: "number" },
+        ],
+        rows: [...m.values()].sort((a, b) => b.requested - a.requested),
+        chart,
+        summary,
+      };
+    }
+    const rows = list
+      .sort((a, b) => b.name.localeCompare(a.name))
+      .map((t) => ({
+        date: t.postingDate,
+        voucherNo: t.name,
+        store: t.storeName,
+        stage: t.stage,
+        priority: t.priority,
+        items: t.rows?.length ?? 0,
+        requested: sum(t, "requestedQty"),
+        sent: sum(t, "pickedQty"),
+        received: sum(t, "receivedQty"),
+        lead: leadH(t) ?? "",
+        loss: t.lossValue ?? 0,
+      }));
+    return {
+      columns: [
+        { key: "date", label: "Date", type: "date" },
+        { key: "voucherNo", label: "Transfer" },
+        { key: "store", label: "Store", width: 180 },
+        { key: "stage", label: "Stage", width: 150 },
+        { key: "priority", label: "Priority" },
+        { key: "items", label: "Items", type: "number" },
+        { key: "requested", label: "Asked", type: "number" },
+        { key: "sent", label: "Sent", type: "number" },
+        { key: "received", label: "Received", type: "number" },
+        { key: "lead", label: "Hours", type: "number" },
+        money("loss", "Short / damaged"),
+      ],
+      rows,
+      chart,
+      summary,
+    };
+  },
+};
+
 export const REPORTS: Record<string, ReportDef> = Object.fromEntries(
   [
     generalLedger,
@@ -2003,6 +2225,7 @@ export const REPORTS: Record<string, ReportDef> = Object.fromEntries(
     salesAnalytics,
     salesRegister,
     posRegister,
+    storeTransfers,
   ].map((r) => [r.key, r]),
 );
 

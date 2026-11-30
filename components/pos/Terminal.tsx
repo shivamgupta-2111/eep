@@ -59,7 +59,10 @@ export default function Terminal({
   const prof = getRec(data, "pos-profile", shift.posProfile)!;
   const isAdmin = user!.role === "admin";
   const maxDisc = isAdmin ? 100 : Number(prof.maxDiscount) || 0;
-  const meta = SECTION_META[prof.section as "grocery" | "bright-idea"];
+  const meta = SECTION_META[prof.section as "grocery" | "bright-idea"] ?? {
+    color: "#d97706",
+    label: "Store",
+  };
 
   const [cart, setCart] = useState<Cart>(() => emptyCart(prof.customer));
   const [returnMax, setReturnMax] = useState<Record<string, number>>({});
@@ -550,7 +553,7 @@ export default function Terminal({
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {shown.map((i) => {
               const n = inCart.get(i.code) ?? 0;
               const left = i.stock - n;
@@ -571,7 +574,9 @@ export default function Terminal({
                       {n}
                     </span>
                   )}
-                  <span className="line-clamp-2 pr-6 text-sm font-medium leading-snug">{i.name}</span>
+                  <span className="line-clamp-3 break-words pr-6 text-sm font-medium leading-snug" title={i.name}>
+                    {i.name}
+                  </span>
                   <span className="mt-0.5 text-[11px] text-slate-400">{i.code}</span>
                   <span className="mt-auto flex items-end justify-between gap-2 pt-2">
                     <span className="font-semibold tabular-nums">{rs(i.price)}</span>

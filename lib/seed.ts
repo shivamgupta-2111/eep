@@ -19,6 +19,7 @@ import { addDays, isoDate, today } from "./utils";
 import { buildCore } from "./erp/seed";
 import { seedDocs } from "./erp/seedDocs";
 import { seedPOS } from "./erp/seedPos";
+import { seedStores } from "./erp/seedStores";
 
 // seeded random so the demo data is the same every time
 function mulberry32(a: number) {
@@ -710,7 +711,7 @@ export function buildSeed(): ErpData {
   ];
 
   const data: ErpData = {
-    version: 4,
+    version: 5,
     erp: { accounts: [], gl: [], sle: [], records: {}, clearance: {}, counters: {} },
     settings: {
       firmName: "Sharma Warehousing Pvt Ltd",
@@ -795,5 +796,6 @@ export function buildSeed(): ErpData {
   data.erp = buildCore(data, r);
   seedDocs(data, r);
   seedPOS(data, r);
+  seedStores(data, r);
   return data;
 }

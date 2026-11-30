@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
-import { executiveAllowed } from "@/lib/erp/modules";
+import { executiveAllowed, storeAllowed } from "@/lib/erp/modules";
 import { NoAccess } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import Shell from "@/components/Shell";
@@ -26,6 +26,9 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
       </div>
     );
   }
-  const blocked = user.role === "executive" && !executiveAllowed(pathname.slice("/executive".length));
-  return <Shell portal={portal as "admin" | "rep" | "executive"}>{blocked ? <NoAccess /> : children}</Shell>;
+  const rest = pathname.slice(portal.length + 1);
+  const blocked =
+    (user.role === "executive" && !executiveAllowed(rest)) ||
+    (user.role === "store" && !storeAllowed(rest, user.storeId));
+  return <Shell portal={user.role}>{blocked ? <NoAccess /> : children}</Shell>;
 }

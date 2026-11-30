@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Lightbulb, LogIn, ShoppingBasket } from "lucide-react";
+import { Lightbulb, LogIn, ShoppingBasket, Store } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { openShift, profilesFor } from "@/lib/erp/pos";
 import { recs } from "@/lib/erp/ledger";
@@ -20,7 +20,9 @@ export default function OpenShift() {
   const base = `/${user!.role}`;
 
   const recent = recs(data, "pos-opening-entry")
-    .filter((x) => x.docstatus === 1)
+    .filter(
+      (x) => x.docstatus === 1 && (user!.role === "admin" || profiles.some((p) => p.name === x.posProfile)),
+    )
     .sort((a, b) => (b.periodStart ?? "").localeCompare(a.periodStart ?? ""))
     .slice(0, 6);
 
@@ -43,10 +45,9 @@ export default function OpenShift() {
   if (!profiles.length)
     return (
       <div className="card mx-auto max-w-md p-8 text-center">
-        <p className="font-semibold">No counter for your sections</p>
+        <p className="font-semibold">No counter for you</p>
         <p className="mt-1 text-sm text-slate-500">
-          Point of sale runs at the Grocery and Bright Idea counters. Ask an admin to give you one of those
-          sections.
+          There's no POS counter set up for you yet. Ask an admin to add one.
         </p>
       </div>
     );
@@ -63,8 +64,11 @@ export default function OpenShift() {
         <p className="label mt-5">Counter</p>
         <div className="grid gap-3 sm:grid-cols-2">
           {profiles.map((p) => {
-            const meta = SECTION_META[p.section as "grocery" | "bright-idea"];
-            const Icon = p.section === "grocery" ? ShoppingBasket : Lightbulb;
+            const meta = SECTION_META[p.section as "grocery" | "bright-idea"] ?? {
+              color: "#d97706",
+              label: "Store · all sections",
+            };
+            const Icon = p.section === "grocery" ? ShoppingBasket : p.section === "all" ? Store : Lightbulb;
             const on = p.name === pick;
             return (
               <button
@@ -119,12 +123,14 @@ export default function OpenShift() {
       <div className="card p-5">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="font-semibold">Recent shifts</h3>
-          <Link
-            href={`${base}/app/pos-opening-entry`}
-            className="text-xs font-medium text-sky-700 hover:underline"
-          >
-            All
-          </Link>
+          {user!.role !== "store" && (
+            <Link
+              href={`${base}/app/pos-opening-entry`}
+              className="text-xs font-medium text-sky-700 hover:underline"
+            >
+              All
+            </Link>
+          )}
         </div>
         <ul className="divide-y divide-slate-100">
           {recent.map((s) => {

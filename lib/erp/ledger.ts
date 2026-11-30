@@ -16,7 +16,15 @@ export const WH = {
   groceryShelf: "WH-GSH",
   bright: "WH-BI",
   raw: "WH-RM",
+  transit: "WH-GIT",
 } as const;
+
+/** store shelves (WH-S01…) and goods in transit hold any section; their stock lives in erp.bins */
+export const isOutsideWh = (wh: string) => wh === WH.transit || /^WH-S\d+$/.test(wh);
+const binKey = (code: string, wh: string) => `${code}|${wh}`;
+export const binQty = (d: ErpData, code: string, wh: string) => d.erp.bins?.[binKey(code, wh)] ?? 0;
+/** internal moves don't change the moving-average cost */
+const INTERNAL_MOVES = new Set(["Stock Entry Transfer", "Store Transfer", "Store Transfer Loss"]);
 
 export const SALES_ACC: Record<Section, string> = {
   grocery: "sales-grocery",
@@ -359,6 +367,7 @@ export function outstanding(d: ErpData, partyType: "Customer" | "Supplier", asOf
 const rawCat = (it: Rec) => it.itemGroup as RawCategory;
 
 export function legacyQty(d: ErpData, it: Rec, wh: string): number {
+  if (isOutsideWh(wh)) return binQty(d, it.name, wh);
   if (it.section === "grocery") {
     const g = d.grocery.find((x) => x.id === it.refId);
     if (!g) return 0;
@@ -377,7 +386,8 @@ export function legacyQty(d: ErpData, it: Rec, wh: string): number {
 }
 
 export const totalItemQty = (d: ErpData, it: Rec) =>
-  warehousesFor(it.section).reduce((s, w) => s + legacyQty(d, it, w), 0);
+  warehousesFor(it.section).reduce((s, w) => s + legacyQty(d, it, w), 0) +
+  Object.entries(d.erp.bins ?? {}).reduce((s, [k, q]) => (k.startsWith(it.name + "|") ? s + q : s), 0);
 
 /** append a stock ledger row only (the quantity was already changed elsewhere) */
 export function recordSLE(d: ErpData, e: Omit<SLE, "id">) {
@@ -402,15 +412,16 @@ export interface StockMove {
 export function moveStock(d: ErpData, m: StockMove): string | null {
   const it = item(d, m.itemCode);
   if (!it) return `Item ${m.itemCode} not found`;
-  if (!warehousesFor(it.section).includes(m.warehouse))
+  const outside = isOutsideWh(m.warehouse);
+  if (!outside && !warehousesFor(it.section).includes(m.warehouse))
     return `${it.itemName} can't be stored in ${whName(d, m.warehouse)}`;
   if (!m.qty) return null;
   const have = legacyQty(d, it, m.warehouse);
-  if (have + m.qty < 0)
+  if (have + m.qty < -1e-9)
     return `Not enough ${it.itemName} in ${whName(d, m.warehouse)}: have ${have}, need ${-m.qty}`;
 
   // moving-average valuation on incoming stock
-  if (m.qty > 0 && m.rate && m.voucherType !== "Stock Entry Transfer") {
+  if (m.qty > 0 && m.rate && !INTERNAL_MOVES.has(m.voucherType)) {
     const total = totalItemQty(d, it);
     it.valuationRate = round2(
       total + m.qty > 0 ? (total * (it.valuationRate || 0) + m.qty * m.rate) / (total + m.qty) : m.rate,
@@ -418,7 +429,12 @@ export function moveStock(d: ErpData, m: StockMove): string | null {
   }
   const rate = m.rate ?? it.valuationRate ?? 0;
 
-  if (it.section === "grocery") {
+  if (outside) {
+    d.erp.bins ??= {};
+    const k = binKey(it.name, m.warehouse);
+    d.erp.bins[k] = round2((d.erp.bins[k] ?? 0) + m.qty);
+    if (Math.abs(d.erp.bins[k]) < 1e-9) delete d.erp.bins[k];
+  } else if (it.section === "grocery") {
     const g = d.grocery.find((x) => x.id === it.refId)!;
     if (m.warehouse === WH.groceryShelf) g.shelfQty += m.qty;
     else g.storeQty += m.qty;
@@ -444,8 +460,9 @@ export function moveStock(d: ErpData, m: StockMove): string | null {
       product: it.refId,
       category: rawCat(it),
       quantity: -m.qty,
-      destination: m.party ? "Customer" : "Internal",
-      buyer: m.party || "Internal use",
+      destination:
+        m.voucherType === "Store Transfer" ? (m.party ?? "Store") : m.party ? "Customer" : "Internal",
+      buyer: m.voucherType === "Store Transfer" ? "Store transfer" : m.party || "Internal use",
       carrier: "-",
       vehicleNo: "-",
       exportDate: m.date,
@@ -472,7 +489,9 @@ export function moveStock(d: ErpData, m: StockMove): string | null {
             supplier: m.party ?? "",
             warrantyExpiry: isoAdd(m.date, 365),
           });
-      } else if (sr)
+      } else if (sr && INTERNAL_MOVES.has(m.voucherType) && m.voucherType !== "Store Transfer Loss")
+        Object.assign(sr, { warehouse: "", status: "In transit" });
+      else if (sr)
         Object.assign(sr, {
           warehouse: "",
           status: m.party ? "Delivered" : "Issued",

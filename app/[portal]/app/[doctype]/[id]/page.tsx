@@ -193,6 +193,12 @@ export default function DocFormPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doctype, id, saved?.docstatus, saved?.modified]);
 
+  // store transfers have their own pipeline screen once they're submitted
+  useEffect(() => {
+    if (doctype === "store-transfer" && saved && saved.docstatus !== 0)
+      router.replace(`/${portal}/stores/transfer/${saved.id}`);
+  }, [doctype, saved, portal, router]);
+
   useEffect(() => {
     if (!flash) return;
     const t = setTimeout(() => setFlash(""), 4000);

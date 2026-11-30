@@ -15,6 +15,7 @@ Demo logins (the login page also has one-click buttons for these):
 
 - Admin: `admin@erp.com` / `admin123`
 - Rep: `rep@erp.com` / `rep123`
+- Store managers: `store1@erp.com` … `store8@erp.com` / `store123` (one per store)
 - Executive: `exec@erp.com` / `exec123`
 
 ## What's in it
@@ -50,6 +51,19 @@ Hover over Warehouse in the sidebar and a popup shows the three sections.
 
 - Selling dashboard, Customers, Quotation, Sales Invoice, Delivery Note.
 - Reports: Sales Analytics, Sales Register (counter bills included).
+
+**Stores & dispatch** (sidebar → Stores & dispatch)
+
+- 8 stores across Delhi NCR (Connaught Place, Karol Bagh, Lajpat Nagar, Dwarka, Rohini, Noida Sector 18, Gurugram, Saket). Each has its own stock location, a Store Manager login and a POS counter that sells all three sections from the store's shelf.
+- Every warehouse-to-store movement is a Store Transfer that goes through five steps: **Requested → Approved → Packed → In transit → Received**.
+  - The store manager asks for stock, or the admin pushes it with "Send stock to a store".
+  - The admin approves, and can trim quantities to what the warehouse can spare, or rejects with a reason.
+  - A warehouse rep picks and packs (packages, seal no.), then dispatches with vehicle and driver. Stock leaves the warehouse into Goods In Transit (WH-GIT).
+  - The store counts what arrived. Damaged and short items are written off to Stock Adjustment, and the transfer is flagged "Received with issues".
+- Every step records who did it and when. The transfer page shows the steps, a full history and a printable delivery challan.
+- The pipeline board shows every open transfer by stage, urgent first, with how long each has waited, plus a card per store (stock, 7-day sales, low items, till open or closed).
+- The store page shows stock in the store, what's on the way, counter sales for 14 days and low items. "Add items running low" fills a request in one tap.
+- Reports: Store Transfers (fill rate, delivery time, losses, by transfer/store/item) and Profitability Analysis grouped by Store.
 
 **Point of Sale** (sidebar → Point of Sale, or the POS tab on a rep's phone)
 

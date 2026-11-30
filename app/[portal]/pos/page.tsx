@@ -27,12 +27,14 @@ export default function PosPage() {
         <>
           <PageHeader
             title="Point of Sale"
-            subtitle="Ring up counter sales for the Grocery and Bright Idea shops. Bills post to stock and the ledger as you go."
+            subtitle="Ring up counter sales. Bills take stock off the counter's shelf and post to the ledger as you go."
             actions={
               <>
-                <Link href={`${base}/app/pos-invoice`} className="btn-ghost">
-                  <FileText size={16} /> POS bills
-                </Link>
+                {user.role !== "store" && (
+                  <Link href={`${base}/app/pos-invoice`} className="btn-ghost">
+                    <FileText size={16} /> POS bills
+                  </Link>
+                )}
                 {user.role === "admin" && (
                   <Link href={`${base}/report/pos-register`} className="btn-ghost">
                     POS register

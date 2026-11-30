@@ -1,0 +1,323 @@
+// eight stores in Delhi NCR, supplied from the warehouse, with a few weeks of history
+import type { ErpData, User } from "../types";
+import type { Row } from "./types";
+import { addDays, isoDate, today } from "../utils";
+import { DOCTYPES, newRec, saveRec, submitRec } from "./doctypes";
+import { WH, getRec, legacyQty, recs } from "./ledger";
+import { posItems } from "./pos";
+import { approve, dispatch, pack, receive, reject, requestStock, transferById } from "./stores";
+
+const STORES: [string, string, string, string][] = [
+  ["Connaught Place", "New Delhi", "Neha Gupta", "N-14, Inner Circle, Connaught Place"],
+  ["Karol Bagh", "New Delhi", "Rohit Bansal", "8/22 Ajmal Khan Road, Karol Bagh"],
+  ["Lajpat Nagar", "New Delhi", "Priya Nair", "C-31 Central Market, Lajpat Nagar II"],
+  ["Dwarka", "New Delhi", "Sameer Khan", "Shop 12, Sector 10 Market, Dwarka"],
+  ["Rohini", "New Delhi", "Kavya Reddy", "D-7 District Centre, Rohini Sector 10"],
+  ["Noida Sector 18", "Noida", "Aman Chopra", "K-4 Atta Market, Sector 18, Noida"],
+  ["Gurugram", "Gurugram", "Divya Menon", "SCO 41, Sector 29, Gurugram"],
+  ["Saket", "New Delhi", "Karan Sethi", "A-9 Saket District Centre"],
+];
+
+const VEHICLES = ["DL 1LC 4521", "DL 3CB 7710", "HR 55 AK 2093", "UP 16 BT 6604"];
+const DRIVERS: [string, string][] = [
+  ["Ramesh Yadav", "98110 22451"],
+  ["Sunil Kumar", "98734 11820"],
+  ["Mukesh Tiwari", "99580 64102"],
+  ["Imran Ali", "98999 30217"],
+];
+
+export function seedStores(d: ErpData, rnd: () => number) {
+  const int = (a: number, b: number) => Math.floor(rnd() * (b - a + 1)) + a;
+  const pick = <T>(a: T[]) => a[Math.floor(rnd() * a.length)];
+  const shuffle = <T>(a: T[]) => [...a].sort(() => rnd() - 0.5);
+  const fails: string[] = [];
+  const ok = (e: string | null | { error: string } | object, what: string) => {
+    const msg = typeof e === "string" ? e : e && "error" in e ? e.error : null;
+    if (msg) fails.push(`${what}: ${msg}`);
+    return !msg;
+  };
+  const at = (n: number, h: number, m = 0) => {
+    const t = addDays(today(), -n);
+    t.setHours(h, m, 0, 0);
+    return t;
+  };
+  const day = (n: number) => isoDate(addDays(today(), -n));
+
+  const admin = d.users.find((u) => u.role === "admin")!;
+  const rep = d.users.find((u) => u.name === "Ravi Kumar") ?? admin;
+
+  /* masters: transit + one stock location, cost centre, counter and manager per store */
+  recs(d, "warehouse").push({
+    id: WH.transit,
+    name: WH.transit,
+    warehouseName: "Goods In Transit",
+    section: "transit",
+    address: "On the road to stores",
+  });
+  const managers: User[] = [];
+  STORES.forEach(([area, city, manager, address], i) => {
+    const code = `S${String(i + 1).padStart(2, "0")}`;
+    const id = `store-${code.toLowerCase()}`;
+    const wh = `WH-${code}`;
+    const storeName = `${area} Store`;
+    recs(d, "warehouse").push({ id: wh, name: wh, warehouseName: `${storeName}`, section: "store", address });
+    recs(d, "store").push({
+      id,
+      name: code,
+      storeName,
+      city,
+      address,
+      phone: `011-4${int(100, 999)} ${int(1000, 9999)}`,
+      manager,
+      warehouse: wh,
+      deliveryDays: i >= 5 ? 2 : 1,
+      disabled: false,
+    });
+    recs(d, "pos-profile").push({
+      id: `pos-${code.toLowerCase()}`,
+      name: `${area} Counter`,
+      section: "all",
+      storeId: id,
+      warehouse: wh,
+      priceList: "Standard Selling",
+      customer: "Walk-in Customer",
+      maxDiscount: 5,
+      allowCredit: false,
+      disabled: false,
+      payments: [
+        { mode: "Cash", account: "cash", isDefault: true },
+        { mode: "UPI", account: "hdfc", isDefault: false },
+        { mode: "Card", account: "hdfc", isDefault: false },
+      ],
+    });
+    const u: User = {
+      id: `u-${code.toLowerCase()}`,
+      name: manager,
+      email: `store${i + 1}@erp.com`,
+      password: "store123",
+      role: "store",
+      active: true,
+      sections: ["grocery", "bright-idea", "raw-material"],
+      monthlySalesTarget: 250000,
+      weeklyTaskTarget: 0,
+      storeId: id,
+    };
+    d.users.push(u);
+    managers.push(u);
+  });
+  const storeList = recs(d, "store");
+
+  /* what a store might ask for */
+  const items = recs(d, "item").filter((it) => !it.disabled && !it.hasSerial);
+  const basket = () => {
+    const g = shuffle(items.filter((x) => x.section === "grocery")).slice(0, int(6, 9));
+    const b = shuffle(items.filter((x) => x.section === "bright-idea")).slice(0, int(2, 4));
+    const r = shuffle(items.filter((x) => x.section === "raw-material")).slice(0, int(1, 2));
+    const lines: { itemCode: string; qty: number }[] = [];
+    for (const it of [...g, ...b, ...r]) {
+      const src =
+        it.section === "grocery" ? WH.groceryStore : it.section === "bright-idea" ? WH.bright : WH.raw;
+      const have = legacyQty(d, it, src);
+      const want =
+        it.section === "raw-material" ? int(30, 80) : it.section === "bright-idea" ? int(4, 10) : int(12, 30);
+      const qty = Math.min(want, Math.floor(have * 0.09));
+      if (qty >= (it.section === "raw-material" ? 5 : 2)) lines.push({ itemCode: it.name, qty });
+    }
+    return lines;
+  };
+
+  const driverFor = (k: number) => {
+    const [driver, driverPhone] = DRIVERS[k % DRIVERS.length];
+    return { vehicleNo: VEHICLES[k % VEHICLES.length], driver, driverPhone };
+  };
+
+  /** walk a request through the pipeline, stopping at `until` */
+  const flow = (
+    s: number,
+    n: number,
+    until: "Requested" | "Approved" | "Packed" | "In transit" | "Received" | "Issues" | "Rejected",
+    opts: { priority?: string; notes?: string; byAdmin?: boolean } = {},
+  ) => {
+    const st = storeList[s];
+    const mgr = managers[s];
+    const lines = basket();
+    if (!lines.length) return;
+    const res = requestStock(d, opts.byAdmin ? admin : mgr, st.name, lines, {
+      date: day(n),
+      when: at(n, 9, int(0, 50)),
+      priority: opts.priority,
+      notes:
+        opts.notes ??
+        pick(["Weekly restock", "Weekend rush coming", "Running low on staples", "Regular order"]),
+      requiredBy: day(n - 2),
+    });
+    if (!ok(res, `request ${st.name}`) || !("id" in res)) return;
+    const id = res.id;
+    if (until === "Requested") return;
+    if (until === "Rejected") {
+      ok(reject(d, admin, id, "Duplicate of the earlier request. Merged into it.", at(n, 11)), "reject");
+      return;
+    }
+    const t = transferById(d, id)!;
+    // approve most lines in full, trim the odd one
+    const approved = Object.fromEntries(
+      t.rows!.map((r: Row) => [
+        r.itemCode,
+        rnd() < 0.15 ? Math.max(1, Math.floor(r.requestedQty * 0.6)) : r.requestedQty,
+      ]),
+    );
+    if (!ok(approve(d, admin, id, approved, "", at(n, 10, int(0, 59))), "approve") || until === "Approved")
+      return;
+    if (
+      !ok(
+        pack(
+          d,
+          rep,
+          id,
+          {},
+          { packages: int(3, 9), sealNo: `SL-${int(10000, 99999)}` },
+          at(n, 13, int(0, 59)),
+        ),
+        "pack",
+      )
+    )
+      return;
+    if (until === "Packed") return;
+    if (
+      !ok(dispatch(d, rep, id, driverFor(s + n), at(n, 15, int(0, 40))), "dispatch") ||
+      until === "In transit"
+    )
+      return;
+    const got: Record<string, { received: number; damaged: number }> = {};
+    if (until === "Issues") {
+      const rows = t.rows!.filter((r: Row) => r.pickedQty > 2);
+      const bad = rows[0];
+      const shortRow = rows[1];
+      if (bad) got[bad.itemCode] = { received: bad.pickedQty - 2, damaged: 2 };
+      if (shortRow) got[shortRow.itemCode] = { received: shortRow.pickedQty - 1, damaged: 0 };
+    }
+    const recvDay = Math.max(0, n - (Number(st.deliveryDays) || 1));
+    ok(
+      receive(
+        d,
+        mgr,
+        id,
+        got,
+        until === "Issues" ? "Two packs crushed, one carton short" : "",
+        at(recvDay, 10, int(0, 59)),
+      ),
+      "receive",
+    );
+  };
+
+  /* history: opening stock, then a restock, then today's pipeline */
+  storeList.forEach((_, s) =>
+    flow(s, 20, "Received", { byAdmin: true, notes: "Opening stock for the store" }),
+  );
+  storeList.forEach((_, s) => flow(s, 11 - (s % 3), s === 2 ? "Issues" : "Received"));
+
+  // store POS: a week of shifts
+  for (let n = 7; n >= 0; n--)
+    storeList.forEach((st, s) => {
+      if (n === 0 && s >= 4) return; // half the stores haven't opened their till yet today
+      posShift(
+        d,
+        managers[s],
+        `pos-s${String(s + 1).padStart(2, "0")}`,
+        n,
+        n === 0 ? 2 : int(3, 6),
+        n !== 0,
+        int,
+        pick,
+        at,
+        day,
+        fails,
+      );
+    });
+
+  flow(0, 1, "In transit", { priority: "Urgent", notes: "Diwali stock-up" });
+  flow(5, 2, "In transit");
+  flow(1, 0, "Packed");
+  flow(2, 0, "Approved");
+  flow(3, 0, "Requested", { priority: "Urgent", notes: "Out of rice and atta" });
+  flow(4, 0, "Requested");
+  flow(6, 3, "Issues");
+  flow(7, 3, "Rejected", { notes: "Extra order" });
+  flow(7, 2, "Received");
+
+  if (fails.length && typeof console !== "undefined") console.warn("seed stores:", fails.slice(0, 6));
+  return fails;
+}
+
+function posShift(
+  d: ErpData,
+  u: User,
+  profId: string,
+  n: number,
+  bills: number,
+  close: boolean,
+  int: (a: number, b: number) => number,
+  pick: <T>(a: T[]) => T,
+  at: (n: number, h: number, m?: number) => Date,
+  day: (n: number) => string,
+  fails: string[],
+) {
+  const prof = getRec(d, "pos-profile", profId);
+  if (!prof) return;
+  const run = (dt: string, r: Row) => {
+    const T = DOCTYPES[dt];
+    const e = saveRec(d, T, r as never) ?? submitRec(d, T, r.id, u);
+    if (e) fails.push(`${dt}: ${e}`);
+    return e ? null : recs(d, dt).find((x) => x.id === r.id)!;
+  };
+  const oe = run(
+    "pos-opening-entry",
+    newRec(d, DOCTYPES["pos-opening-entry"], u, {
+      posProfile: prof.name,
+      postingDate: day(n),
+      balances: prof.payments.map((p: Row) => ({
+        mode: p.mode,
+        openingAmount: p.mode === "Cash" ? 1500 : 0,
+      })),
+    }),
+  );
+  if (!oe) return;
+  oe.periodStart = at(n, 9, int(30, 55)).toISOString();
+  for (let b = 0; b < bills; b++) {
+    const stock = posItems(d, prof).filter((i) => !i.serial && i.stock >= 3 && i.price > 0);
+    if (!stock.length) break;
+    const chosen = [
+      ...new Map(Array.from({ length: int(1, 3) }, () => pick(stock)).map((l) => [l.code, l])).values(),
+    ];
+    const r = newRec(d, DOCTYPES["pos-invoice"], u, {
+      posProfile: prof.name,
+      openingEntry: oe.name,
+      postingDate: day(n),
+      postingTime: `${String(10 + Math.floor((b / bills) * 9)).padStart(2, "0")}:${String(int(0, 59)).padStart(2, "0")}`,
+      cashier: u.name,
+      customer: "Walk-in Customer",
+      rows: chosen.map((l) => ({
+        itemCode: l.code,
+        itemName: l.name,
+        uom: l.uom,
+        qty: l.uom === "kg" ? int(2, 5) : int(1, 2),
+        rate: l.price,
+        discountPct: 0,
+        gstRate: l.gst,
+        warehouse: prof.warehouse,
+      })),
+    });
+    const total = r.roundedTotal;
+    r.payments =
+      int(0, 9) < 5
+        ? [{ mode: "Cash", account: "cash", amount: Math.ceil(total / 50) * 50 }]
+        : [{ mode: int(0, 4) ? "UPI" : "Card", account: "hdfc", amount: total }];
+    run("pos-invoice", r);
+  }
+  if (!close) return;
+  const c = newRec(d, DOCTYPES["pos-closing-entry"], u, { openingEntry: oe.name, postingDate: day(n) });
+  DOCTYPES["pos-closing-entry"].compute!(d, c);
+  c.payments = c.payments.map((p: Row) => ({ ...p, counted: p.expected }));
+  const done = run("pos-closing-entry", c);
+  if (done) done.periodEnd = at(n, 21, int(0, 20)).toISOString();
+}

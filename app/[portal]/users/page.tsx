@@ -6,6 +6,7 @@ import { useStore } from "@/lib/store";
 import type { Section, User } from "@/lib/types";
 import { Badge, Field, Modal, NoAccess, PageHeader, Table } from "@/components/ui";
 import { SECTION_META, uid } from "@/lib/utils";
+import { recs } from "@/lib/erp/ledger";
 
 const ALL: Section[] = ["grocery", "bright-idea", "raw-material"];
 
@@ -21,7 +22,7 @@ export default function Users() {
     <div className="space-y-6">
       <PageHeader
         title="Users & logins"
-        subtitle="Create rep and executive logins. Reps work in the sections you choose; executives see headline numbers and reports only."
+        subtitle="Create rep, store manager and executive logins. Reps work in the sections you choose, store managers run one store, executives see headline numbers only."
         actions={
           <button
             className="btn-primary"
@@ -67,22 +68,30 @@ export default function Users() {
                 <Badge tone="info">Admin</Badge>
               ) : u.role === "executive" ? (
                 <Badge tone="warn">Executive</Badge>
+              ) : u.role === "store" ? (
+                <Badge tone="good">Store manager</Badge>
               ) : (
                 <Badge tone="muted">Rep</Badge>
               )}
             </td>
             <td className="td">
-              <div className="flex flex-wrap gap-1">
-                {u.sections.map((s) => (
-                  <span key={s} className="badge bg-slate-100 text-slate-700">
-                    <span
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{ background: SECTION_META[s].color }}
-                    />
-                    {SECTION_META[s].label}
-                  </span>
-                ))}
-              </div>
+              {u.role === "store" ? (
+                <span className="text-sm">
+                  {recs(data, "store").find((st) => st.id === u.storeId)?.storeName ?? "No store"}
+                </span>
+              ) : (
+                <div className="flex flex-wrap gap-1">
+                  {u.sections.map((s) => (
+                    <span key={s} className="badge bg-slate-100 text-slate-700">
+                      <span
+                        className="h-1.5 w-1.5 rounded-full"
+                        style={{ background: SECTION_META[s].color }}
+                      />
+                      {SECTION_META[s].label}
+                    </span>
+                  ))}
+                </div>
+              )}
             </td>
             <td className="td text-right tabular-nums">{activityCount(u.name)}</td>
             <td className="td text-right tabular-nums">
@@ -125,6 +134,11 @@ export default function Users() {
           <UserForm
             initial={editing}
             isSelf={editing.id === user!.id}
+            stores={recs(data, "store").map((st) => ({
+              id: st.id,
+              storeName: st.storeName,
+              manager: st.manager,
+            }))}
             emailTaken={(email, id) =>
               data.users.some((u) => u.email.toLowerCase() === email.toLowerCase() && u.id !== id)
             }
@@ -133,6 +147,11 @@ export default function Users() {
                 const i = d.users.findIndex((x) => x.id === u.id);
                 if (i >= 0) d.users[i] = u;
                 else d.users.push(u);
+                // keep each store's manager name in step
+                for (const st of recs(d, "store")) {
+                  if (st.manager === u.name && (u.role !== "store" || u.storeId !== st.id)) st.manager = "";
+                  if (u.role === "store" && u.storeId === st.id) st.manager = u.name;
+                }
               });
               setEditing(null);
             }}
@@ -146,11 +165,13 @@ export default function Users() {
 function UserForm({
   initial,
   isSelf,
+  stores,
   emailTaken,
   onSave,
 }: {
   initial: User;
   isSelf: boolean;
+  stores: { id: string; storeName: string; manager?: string }[];
   emailTaken: (email: string, id: string) => boolean;
   onSave: (u: User) => void;
 }) {
@@ -163,6 +184,7 @@ function UserForm({
         e.preventDefault();
         if (emailTaken(f.email, f.id)) return setErr("Another user already has this email.");
         if (!f.sections.length) return setErr("Pick at least one section.");
+        if (f.role === "store" && !f.storeId) return setErr("Pick the store this manager runs.");
         if (f.password.length < 4) return setErr("Password must be at least 4 characters.");
         onSave(f);
       }}
@@ -197,13 +219,34 @@ function UserForm({
           className="input"
           disabled={isSelf}
           value={f.role}
-          onChange={(e) => setF({ ...f, role: e.target.value as User["role"] })}
+          onChange={(e) => {
+            const role = e.target.value as User["role"];
+            setF({ ...f, role, sections: role === "store" ? [...ALL] : f.sections });
+          }}
         >
           <option value="rep">Rep</option>
+          <option value="store">Store manager</option>
           <option value="executive">Executive (view only)</option>
           <option value="admin">Admin</option>
         </select>
       </Field>
+      {f.role === "store" && (
+        <Field label="Store">
+          <select
+            className="input"
+            value={f.storeId ?? ""}
+            onChange={(e) => setF({ ...f, storeId: e.target.value })}
+          >
+            <option value="">Pick a store…</option>
+            {stores.map((st) => (
+              <option key={st.id} value={st.id}>
+                {st.storeName}
+                {st.manager && st.manager !== f.name ? ` (now: ${st.manager})` : ""}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Monthly sales target (₹)">
           <input

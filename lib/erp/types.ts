@@ -78,4 +78,6 @@ export interface ErpCore {
   // bank reconciliation: voucherNo -> clearance date
   clearance: Record<string, string>;
   counters: Record<string, number>;
+  // stock on store shelves and in transit: "itemCode|warehouse" -> qty
+  bins?: Record<string, number>;
 }

@@ -1,0 +1,540 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useState } from "react";
+import { ArrowLeft, Ban, Check, PackageCheck, Printer, Truck, X } from "lucide-react";
+import type { Rec, Row } from "@/lib/erp/types";
+import { useStore } from "@/lib/store";
+import { DOCTYPES, cancelRec } from "@/lib/erp/doctypes";
+import { item, legacyQty, whName } from "@/lib/erp/ledger";
+import { approve, can, dispatch, pack, receive, reject, storeByName, transferById } from "@/lib/erp/stores";
+import { fmtDateTime, fmtMoney } from "@/lib/utils";
+import { NoAccess } from "@/components/ui";
+import { STAGE_HINT, StageBadge, Stepper } from "@/components/stores/bits";
+
+const num = (v: string) => (v === "" ? NaN : Number(v));
+
+export default function TransferPage() {
+  const { id } = useParams<{ id: string }>();
+  const { data, user, run } = useStore();
+  const t = transferById(data, id);
+  const base = `/${user!.role}`;
+  const [qty, setQty] = useState<Record<string, string>>({});
+  const [dmg, setDmg] = useState<Record<string, string>>({});
+  const [form, setForm] = useState<Record<string, string>>({});
+  const [err, setErr] = useState<string | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const [rejecting, setRejecting] = useState(false);
+
+  if (!t) return <p className="text-sm text-slate-500">Transfer not found.</p>;
+  if (user!.role === "store" && t.storeId !== user!.storeId) return <NoAccess />;
+  const st = storeByName(data, t.store);
+  const rows: Row[] = t.rows ?? [];
+  const stage: string = t.stage;
+  const reached = (k: "approvedQty" | "pickedQty" | "receivedQty") => rows.some((r) => r[k] !== undefined);
+
+  const act = (fn: Parameters<typeof run>[0], done: string) => {
+    const e = run(fn);
+    setErr(e);
+    if (!e) {
+      setQty({});
+      setDmg({});
+      setForm({});
+      setRejecting(false);
+      setFlash(done);
+      setTimeout(() => setFlash(null), 3000);
+    }
+  };
+  const qmap = (fallback: (r: Row) => number) =>
+    Object.fromEntries(
+      rows.map((r) => [r.itemCode, isNaN(num(qty[r.itemCode] ?? "")) ? fallback(r) : num(qty[r.itemCode])]),
+    );
+
+  const mode =
+    stage === "Requested" && can(user!, "approve", t)
+      ? "approve"
+      : stage === "Approved" && can(user!, "pack", t)
+        ? "pack"
+        : stage === "Packed" && can(user!, "dispatch", t)
+          ? "dispatch"
+          : stage === "In transit" && can(user!, "receive", t)
+            ? "receive"
+            : null;
+
+  const inputCol = mode === "approve" || mode === "pack" || mode === "receive";
+  const avail = (r: Row) => legacyQty(data, item(data, r.itemCode)!, r.fromWarehouse);
+
+  return (
+    <div className="space-y-5">
+      <div className="no-print flex flex-wrap items-center justify-between gap-3">
+        <Link
+          href={user!.role === "store" ? `${base}/stores/transfers` : `${base}/stores`}
+          className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"
+        >
+          <ArrowLeft size={16} /> {user!.role === "store" ? "Deliveries" : "Pipeline"}
+        </Link>
+        <div className="flex gap-2">
+          {["Packed", "In transit", "Received", "Received with issues"].includes(stage) && (
+            <button className="btn-ghost" onClick={() => window.print()}>
+              <Printer size={16} /> Delivery challan
+            </button>
+          )}
+          {user!.role === "admin" && ["Requested", "Approved", "Packed"].includes(stage) && (
+            <button
+              className="btn-ghost text-red-700"
+              onClick={() =>
+                act((d) => cancelRec(d, DOCTYPES["store-transfer"], t.id, user!), "Transfer cancelled")
+              }
+            >
+              <Ban size={16} /> Cancel
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* challan heading, print only */}
+      <div className="hidden print:block">
+        <p className="text-lg font-bold">{data.settings.firmName}</p>
+        <p className="text-sm">DELIVERY CHALLAN · Stock transfer to own store (not a sale)</p>
+      </div>
+
+      <div className="card p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-xs uppercase tracking-wider text-slate-500">Store transfer</p>
+            <h1 className="text-2xl font-semibold">{t.name}</h1>
+            <p className="mt-1 text-sm text-slate-600">
+              Warehouse → <span className="font-medium text-slate-900">{t.storeName}</span>
+              {st?.address ? <span className="text-slate-500"> · {st.address}</span> : null}
+            </p>
+          </div>
+          <div className="text-right">
+            <div className="flex items-center justify-end gap-2">
+              {t.priority === "Urgent" && <span className="badge bg-red-50 text-red-700">Urgent</span>}
+              <StageBadge stage={stage} />
+            </div>
+            <p className="mt-1 text-xs text-slate-500">{STAGE_HINT[stage]}</p>
+            {t.requiredBy && <p className="text-xs text-slate-500">Needed by {t.requiredBy}</p>}
+          </div>
+        </div>
+        <div className="mt-6">
+          <Stepper t={t} />
+        </div>
+        {(t.vehicleNo || t.packages) && (
+          <dl className="mt-5 grid grid-cols-2 gap-3 rounded-lg bg-slate-50 p-3 text-sm sm:grid-cols-4">
+            {t.packages ? (
+              <div>
+                <dt className="text-xs text-slate-500">Packages</dt>
+                <dd className="font-medium">
+                  {t.packages}
+                  {t.sealNo ? ` · seal ${t.sealNo}` : ""}
+                </dd>
+              </div>
+            ) : null}
+            {t.vehicleNo && (
+              <>
+                <div>
+                  <dt className="text-xs text-slate-500">Vehicle</dt>
+                  <dd className="font-medium">{t.vehicleNo}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-slate-500">Driver</dt>
+                  <dd className="font-medium">
+                    {t.driver}
+                    {t.driverPhone ? ` · ${t.driverPhone}` : ""}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-slate-500">
+                    {stage === "In transit" ? "Expected" : "Arrived"}
+                  </dt>
+                  <dd className="font-medium">
+                    {stage === "In transit" ? t.eta : t.receivedAt ? fmtDateTime(t.receivedAt) : ""}
+                  </dd>
+                </div>
+              </>
+            )}
+          </dl>
+        )}
+        {stage === "Rejected" && (
+          <p className="mt-4 rounded-lg bg-slate-100 px-3 py-2 text-sm">Rejected: {t.rejectReason}</p>
+        )}
+        {stage === "Received with issues" && (
+          <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+            Some goods arrived short or damaged. {fmtMoney(t.lossValue ?? 0)} was written off to Stock
+            Adjustment.
+          </p>
+        )}
+      </div>
+
+      {flash && (
+        <p className="no-print rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{flash}</p>
+      )}
+
+      {/* items */}
+      <div className="card overflow-hidden">
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+          <h2 className="font-semibold">Items</h2>
+          <p className="text-sm text-slate-500">
+            {rows.length} items · {fmtMoney(t.totalValue ?? 0)} at cost
+          </p>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="rtable min-w-full text-sm">
+            <thead>
+              <tr>
+                <th className="th">Item</th>
+                <th className="th">From</th>
+                <th className="th text-right">Asked</th>
+                {reached("approvedQty") && <th className="th text-right">Approved</th>}
+                {reached("pickedQty") && <th className="th text-right">Sent</th>}
+                {reached("receivedQty") && <th className="th text-right">Received</th>}
+                {reached("receivedQty") && <th className="th text-right">Damaged / short</th>}
+                {(mode === "approve" || mode === "pack") && <th className="th text-right">In warehouse</th>}
+                {inputCol && (
+                  <th className="th no-print">
+                    {mode === "approve" ? "Approve" : mode === "pack" ? "Picked" : "Received OK"}
+                  </th>
+                )}
+                {mode === "receive" && <th className="th no-print">Damaged</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {rows.map((r) => {
+                const def =
+                  mode === "approve" ? r.requestedQty : mode === "pack" ? r.approvedQty : r.pickedQty;
+                const loss = (r.damagedQty ?? 0) + (r.shortQty ?? 0);
+                const rec = num(qty[r.itemCode] ?? "");
+                const dm = num(dmg[r.itemCode] ?? "") || 0;
+                // a blank "received" means everything that wasn't damaged arrived
+                const shortNow = mode === "receive" && !isNaN(rec) ? (r.pickedQty ?? 0) - rec - dm : 0;
+                return (
+                  <tr key={r.itemCode}>
+                    <td className="td">
+                      <p className="font-medium">{r.itemName}</p>
+                      <p className="text-xs text-slate-500">
+                        {r.itemCode} · {r.uom}
+                      </p>
+                    </td>
+                    <td className="td text-slate-600">{whName(data, r.fromWarehouse)}</td>
+                    <td className="td text-right tabular-nums">{r.requestedQty}</td>
+                    {reached("approvedQty") && (
+                      <td
+                        className={`td text-right tabular-nums ${r.approvedQty < r.requestedQty ? "text-amber-700" : ""}`}
+                      >
+                        {r.approvedQty ?? "—"}
+                      </td>
+                    )}
+                    {reached("pickedQty") && (
+                      <td
+                        className={`td text-right tabular-nums ${r.pickedQty < r.approvedQty ? "text-amber-700" : ""}`}
+                      >
+                        {r.pickedQty ?? "—"}
+                      </td>
+                    )}
+                    {reached("receivedQty") && (
+                      <td className="td text-right tabular-nums">{r.receivedQty ?? "—"}</td>
+                    )}
+                    {reached("receivedQty") && (
+                      <td
+                        className={`td text-right tabular-nums ${loss ? "font-medium text-red-700" : "text-slate-400"}`}
+                      >
+                        {loss ? `${r.damagedQty ?? 0} / ${r.shortQty ?? 0}` : "—"}
+                      </td>
+                    )}
+                    {(mode === "approve" || mode === "pack") && (
+                      <td
+                        className={`td text-right tabular-nums ${avail(r) < def ? "font-medium text-red-700" : "text-slate-500"}`}
+                      >
+                        {avail(r)}
+                      </td>
+                    )}
+                    {inputCol && (
+                      <td className="td no-print">
+                        <input
+                          aria-label={`${mode} ${r.itemName}`}
+                          className="input w-24 text-right tabular-nums"
+                          inputMode="decimal"
+                          placeholder={String(mode === "receive" ? Math.max(0, (def ?? 0) - dm) : (def ?? 0))}
+                          value={qty[r.itemCode] ?? ""}
+                          onChange={(e) => setQty((q) => ({ ...q, [r.itemCode]: e.target.value }))}
+                        />
+                        {mode === "receive" && shortNow > 0 && (
+                          <span className="mt-1 block text-xs text-red-700">{shortNow} short</span>
+                        )}
+                      </td>
+                    )}
+                    {mode === "receive" && (
+                      <td className="td no-print">
+                        <input
+                          aria-label={`damaged ${r.itemName}`}
+                          className="input w-20 text-right tabular-nums"
+                          inputMode="decimal"
+                          placeholder="0"
+                          value={dmg[r.itemCode] ?? ""}
+                          onChange={(e) => setDmg((q) => ({ ...q, [r.itemCode]: e.target.value }))}
+                        />
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {inputCol && (
+          <p className="no-print border-t border-slate-100 px-5 py-2 text-xs text-slate-500">
+            Leave a box empty to use the grey number.
+            {mode === "receive" && " Anything not entered as received or damaged counts as short."}
+          </p>
+        )}
+      </div>
+
+      {/* the next step */}
+      {mode && (
+        <div className="card no-print border-2 border-slate-900 p-5">
+          {mode === "approve" && (
+            <>
+              <h2 className="font-semibold">Approve this request</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Lower a quantity if the warehouse can&apos;t spare it, or set it to 0 to leave the item out.
+              </p>
+              <input
+                className="input mt-3"
+                placeholder="Note for the store (optional)"
+                value={form.note ?? ""}
+                onChange={(e) => setForm({ ...form, note: e.target.value })}
+              />
+              {rejecting ? (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <input
+                    className="input min-w-0 flex-1"
+                    autoFocus
+                    placeholder="Why is it rejected?"
+                    value={form.reason ?? ""}
+                    onChange={(e) => setForm({ ...form, reason: e.target.value })}
+                  />
+                  <button
+                    className="btn bg-red-600 text-white hover:bg-red-700"
+                    onClick={() => act((d) => reject(d, user!, t.id, form.reason ?? ""), "Request rejected")}
+                  >
+                    <X size={16} /> Reject
+                  </button>
+                  <button className="btn-ghost" onClick={() => setRejecting(false)}>
+                    Back
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    className="btn bg-emerald-600 text-white hover:bg-emerald-700"
+                    onClick={() =>
+                      act(
+                        (d) =>
+                          approve(
+                            d,
+                            user!,
+                            t.id,
+                            qmap((r) => r.requestedQty),
+                            form.note ?? "",
+                          ),
+                        "Approved. The warehouse can now pick it.",
+                      )
+                    }
+                  >
+                    <Check size={16} /> Approve
+                  </button>
+                  <button className="btn-ghost text-red-700" onClick={() => setRejecting(true)}>
+                    <X size={16} /> Reject…
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+
+          {mode === "pack" && (
+            <>
+              <h2 className="font-semibold">Pick &amp; pack</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Enter what was actually picked if anything was short on the shelf.
+              </p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                <label>
+                  <span className="label">Packages (boxes / bags)</span>
+                  <input
+                    className="input"
+                    inputMode="numeric"
+                    value={form.packages ?? ""}
+                    onChange={(e) => setForm({ ...form, packages: e.target.value })}
+                  />
+                </label>
+                <label>
+                  <span className="label">Seal no. (optional)</span>
+                  <input
+                    className="input"
+                    value={form.seal ?? ""}
+                    onChange={(e) => setForm({ ...form, seal: e.target.value })}
+                  />
+                </label>
+                <label>
+                  <span className="label">Note (optional)</span>
+                  <input
+                    className="input"
+                    value={form.note ?? ""}
+                    onChange={(e) => setForm({ ...form, note: e.target.value })}
+                  />
+                </label>
+              </div>
+              <button
+                className="btn-primary mt-4"
+                onClick={() =>
+                  act(
+                    (d) =>
+                      pack(
+                        d,
+                        user!,
+                        t.id,
+                        qmap((r) => r.approvedQty),
+                        {
+                          packages: Number(form.packages) || 0,
+                          sealNo: form.seal,
+                          note: form.note,
+                        },
+                      ),
+                    "Packed. Ready to dispatch.",
+                  )
+                }
+              >
+                <PackageCheck size={16} /> Mark packed
+              </button>
+            </>
+          )}
+
+          {mode === "dispatch" && (
+            <>
+              <h2 className="font-semibold">Dispatch</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Stock leaves the warehouse and shows as goods in transit until {t.storeName} receives it.
+              </p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-4">
+                {[
+                  ["vehicle", "Vehicle no."],
+                  ["driver", "Driver"],
+                  ["phone", "Driver phone"],
+                ].map(([k, l]) => (
+                  <label key={k}>
+                    <span className="label">{l}</span>
+                    <input
+                      className="input"
+                      value={form[k] ?? ""}
+                      onChange={(e) => setForm({ ...form, [k]: e.target.value })}
+                    />
+                  </label>
+                ))}
+                <label>
+                  <span className="label">Expected arrival</span>
+                  <input
+                    className="input"
+                    type="date"
+                    value={form.eta ?? ""}
+                    onChange={(e) => setForm({ ...form, eta: e.target.value })}
+                  />
+                </label>
+              </div>
+              <button
+                className="btn-primary mt-4"
+                onClick={() =>
+                  act(
+                    (d) =>
+                      dispatch(d, user!, t.id, {
+                        vehicleNo: form.vehicle ?? "",
+                        driver: form.driver ?? "",
+                        driverPhone: form.phone,
+                        eta: form.eta,
+                      }),
+                    "Dispatched. The store will see it as arriving.",
+                  )
+                }
+              >
+                <Truck size={16} /> Dispatch
+              </button>
+            </>
+          )}
+
+          {mode === "receive" && (
+            <>
+              <h2 className="font-semibold">Receive at {t.storeName}</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Count what came off the vehicle. Anything not entered as received or damaged counts as short.
+                Short and damaged goods are written off.
+              </p>
+              <input
+                className="input mt-3"
+                placeholder="Note (optional), e.g. two cartons wet"
+                value={form.note ?? ""}
+                onChange={(e) => setForm({ ...form, note: e.target.value })}
+              />
+              <button
+                className="btn mt-4 bg-emerald-600 text-white hover:bg-emerald-700"
+                onClick={() =>
+                  act(
+                    (d) =>
+                      receive(
+                        d,
+                        user!,
+                        t.id,
+                        Object.fromEntries(
+                          rows.map((r) => {
+                            const rec = num(qty[r.itemCode] ?? "");
+                            return [
+                              r.itemCode,
+                              {
+                                received: isNaN(rec)
+                                  ? Math.max(0, r.pickedQty - (num(dmg[r.itemCode] ?? "") || 0))
+                                  : rec,
+                                damaged: num(dmg[r.itemCode] ?? "") || 0,
+                              },
+                            ];
+                          }),
+                        ),
+                        form.note ?? "",
+                      ),
+                    "Received. The stock is now on the store's books.",
+                  )
+                }
+              >
+                <Check size={16} /> Confirm receipt
+              </button>
+            </>
+          )}
+          {err && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
+        </div>
+      )}
+      {!mode && err && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
+
+      {/* history */}
+      <div className="card p-5">
+        <h2 className="mb-3 font-semibold">History</h2>
+        <ol className="relative space-y-4 border-l border-slate-200 pl-5">
+          {[...(t.log ?? [])].reverse().map((l: Rec, i: number) => (
+            <li key={i} className="relative">
+              <span className="absolute -left-[26px] top-1 h-3 w-3 rounded-full bg-white ring-2 ring-slate-400" />
+              <p className="text-sm">
+                <span className="font-medium">{l.stage}</span>{" "}
+                <span className="text-slate-500">by {l.by}</span>
+              </p>
+              <p className="text-xs text-slate-500">{fmtDateTime(l.at)}</p>
+              {l.note && <p className="mt-0.5 text-sm text-slate-700">{l.note}</p>}
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div className="hidden print:grid print:grid-cols-3 print:gap-6 print:pt-16 print:text-sm">
+        <p className="border-t border-slate-400 pt-1">Packed by</p>
+        <p className="border-t border-slate-400 pt-1">Driver</p>
+        <p className="border-t border-slate-400 pt-1">Received by (store)</p>
+      </div>
+    </div>
+  );
+}

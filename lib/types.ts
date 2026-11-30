@@ -1,4 +1,4 @@
-export type Role = "admin" | "rep" | "executive";
+export type Role = "admin" | "rep" | "executive" | "store";
 export type Section = "grocery" | "bright-idea" | "raw-material";
 
 export interface User {
@@ -11,6 +11,7 @@ export interface User {
   sections: Section[];
   monthlySalesTarget: number;
   weeklyTaskTarget: number;
+  storeId?: string; // store managers: the store they run
 }
 
 // grocery

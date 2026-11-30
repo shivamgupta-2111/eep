@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AppWindow,
+  PackagePlus,
   BarChart3,
   Bell,
   BookOpen,
@@ -39,6 +40,8 @@ import {
 import { poOverdue } from "@/lib/perf";
 import { EXECUTIVE_LINKS, MODULES, visibleGroups, type ModGroup } from "@/lib/erp/modules";
 import { useStore } from "@/lib/store";
+import { isOpen, storeOfUser, storeSummary, transfers } from "@/lib/erp/stores";
+import type { Role } from "@/lib/types";
 import type { Section } from "@/lib/types";
 import { SECTION_META, daysUntil, isLow } from "@/lib/utils";
 
@@ -72,6 +75,21 @@ const SECTION_LINKS: Record<Section, { label: string; href: string }[]> = {
 export function useAlerts() {
   const { data, user } = useStore();
   return useMemo(() => {
+    if (user?.role === "store") {
+      const st = storeOfUser(data, user);
+      const out: { text: string; href: string; tone: "danger" | "warn" }[] = [];
+      if (!st) return out;
+      const s = storeSummary(data, st);
+      if (s.inTransit.length)
+        out.push({
+          text: `${s.inTransit.length} delivery${s.inTransit.length > 1 ? "ies are" : " is"} on the way. Receive it when it arrives`,
+          href: "stores/transfers",
+          tone: "warn",
+        });
+      if (s.low)
+        out.push({ text: `${s.low} items running low in the store`, href: `stores/${st.id}`, tone: "warn" });
+      return out;
+    }
     const warn = data.settings.expiryWarningDays;
     const allowed = new Set(user?.sections ?? []);
     const list: { text: string; href: string; tone: "danger" | "warn" }[] = [];
@@ -290,15 +308,9 @@ type NavItem = {
   badge?: number;
 };
 
-const ROLE_LABEL = { admin: "Admin", rep: "Rep", executive: "Executive" } as const;
+const ROLE_LABEL = { admin: "Admin", rep: "Rep", executive: "Executive", store: "Store" } as const;
 
-export default function Shell({
-  portal,
-  children,
-}: {
-  portal: "admin" | "rep" | "executive";
-  children: React.ReactNode;
-}) {
+export default function Shell({ portal, children }: { portal: Role; children: React.ReactNode }) {
   const { data, user, logout } = useStore();
   const pathname = usePathname();
   const router = useRouter();
@@ -343,101 +355,138 @@ export default function Shell({
     menu: visibleGroups(m, role),
   })).filter((x) => (x.menu as ModGroup[]).length);
 
+  const myStore = role === "store" ? storeOfUser(data, user) : undefined;
+  const incoming = myStore ? storeSummary(data, myStore).inTransit.length : 0;
+  const openTransfers = transfers(data).filter(isOpen).length;
   const groups: { title?: string; items: NavItem[] }[] =
-    role === "executive"
+    role === "store"
       ? [
           { items: [{ label: "Dashboard", href: base, icon: LayoutDashboard }] },
           {
-            title: "Reports",
-            items: EXECUTIVE_LINKS.map((g, i) => ({
-              label: g.title,
-              href: `${base}/${g.links[0].href}`,
-              icon: [Wallet, BarChart3, Boxes][i] ?? FileText,
-              menu: [g],
-            })),
+            title: myStore?.storeName ?? "My store",
+            items: [
+              { label: "Point of Sale", href: `${base}/pos`, icon: Store },
+              { label: "Request stock", href: `${base}/stores/new`, icon: PackagePlus },
+              { label: "Deliveries", href: `${base}/stores/transfers`, icon: Truck, badge: incoming },
+              { label: "Store stock", href: `${base}/stores/${myStore?.id ?? ""}`, icon: Boxes },
+            ],
           },
         ]
-      : isAdmin
+      : role === "executive"
         ? [
+            { items: [{ label: "Dashboard", href: base, icon: LayoutDashboard }] },
             {
-              items: [
-                { label: "Dashboard", href: base, icon: LayoutDashboard },
-                { label: "Warehouse", href: `${base}/warehouse`, icon: Warehouse, menu: "warehouse" },
-              ],
-            },
-            { title: "ERP", items: moduleItems },
-            {
-              title: "Operations",
-              items: [
-                { label: "Point of Sale", href: `${base}/pos`, icon: Store },
-                { label: "Approvals", href: `${base}/approvals`, icon: ShieldCheck, badge: pendingApprovals },
-                { label: "Stock counts", href: `${base}/count`, icon: ClipboardCheck },
-                { label: "Scan & labels", href: `${base}/scan`, icon: ScanLine },
-              ],
+              title: "Stores",
+              items: [{ label: "Stores & deliveries", href: `${base}/stores`, icon: Truck }],
             },
             {
-              title: "Team",
-              items: [
-                { label: "Rep performance", href: `${base}/performance`, icon: Gauge },
-                { label: "Daily tasks", href: `${base}/tasks`, icon: CheckSquare },
-                {
-                  label: "Shift handover",
-                  href: `${base}/handover`,
-                  icon: MessageSquareText,
-                  badge: unreadNotes,
-                },
-              ],
-            },
-            {
-              title: "Admin",
-              items: [
-                { label: "Quick reports", href: `${base}/reports`, icon: FileText },
-                { label: "Users & logins", href: `${base}/users`, icon: Users },
-                { label: "Settings", href: `${base}/settings`, icon: Settings },
-              ],
+              title: "Reports",
+              items: EXECUTIVE_LINKS.map((g, i) => ({
+                label: g.title,
+                href: `${base}/${g.links[0].href}`,
+                icon: [Wallet, BarChart3, Boxes][i] ?? FileText,
+                menu: [g],
+              })),
             },
           ]
-        : [
-            {
-              items: [
-                { label: "Dashboard", href: base, icon: LayoutDashboard },
-                { label: "My tasks", href: `${base}/tasks`, icon: CheckSquare, badge: myOpenTasks },
-              ],
-            },
-            {
-              title: "On the floor",
-              items: [
-                { label: "Point of Sale", href: `${base}/pos`, icon: Store },
-                { label: "Scan", href: `${base}/scan`, icon: ScanLine },
-                { label: "Quick entry", href: `${base}/quick`, icon: PenLine },
-                { label: "Stock count", href: `${base}/count`, icon: ClipboardCheck },
-                { label: "Warehouse", href: `${base}/warehouse`, icon: Warehouse, menu: "warehouse" },
-              ],
-            },
-            { title: "ERP", items: moduleItems },
-            {
-              title: "Me & team",
-              items: [
-                {
-                  label: "Shift handover",
-                  href: `${base}/handover`,
-                  icon: MessageSquareText,
-                  badge: unreadNotes,
-                },
-                { label: "My performance", href: `${base}/performance`, icon: Gauge },
-                { label: "Reports", href: `${base}/reports`, icon: FileText },
-              ],
-            },
-          ];
+        : isAdmin
+          ? [
+              {
+                items: [
+                  { label: "Dashboard", href: base, icon: LayoutDashboard },
+                  { label: "Warehouse", href: `${base}/warehouse`, icon: Warehouse, menu: "warehouse" },
+                ],
+              },
+              { title: "ERP", items: moduleItems },
+              {
+                title: "Operations",
+                items: [
+                  { label: "Stores & dispatch", href: `${base}/stores`, icon: Truck, badge: openTransfers },
+                  { label: "Point of Sale", href: `${base}/pos`, icon: Store },
+                  {
+                    label: "Approvals",
+                    href: `${base}/approvals`,
+                    icon: ShieldCheck,
+                    badge: pendingApprovals,
+                  },
+                  { label: "Stock counts", href: `${base}/count`, icon: ClipboardCheck },
+                  { label: "Scan & labels", href: `${base}/scan`, icon: ScanLine },
+                ],
+              },
+              {
+                title: "Team",
+                items: [
+                  { label: "Rep performance", href: `${base}/performance`, icon: Gauge },
+                  { label: "Daily tasks", href: `${base}/tasks`, icon: CheckSquare },
+                  {
+                    label: "Shift handover",
+                    href: `${base}/handover`,
+                    icon: MessageSquareText,
+                    badge: unreadNotes,
+                  },
+                ],
+              },
+              {
+                title: "Admin",
+                items: [
+                  { label: "Quick reports", href: `${base}/reports`, icon: FileText },
+                  { label: "Users & logins", href: `${base}/users`, icon: Users },
+                  { label: "Settings", href: `${base}/settings`, icon: Settings },
+                ],
+              },
+            ]
+          : [
+              {
+                items: [
+                  { label: "Dashboard", href: base, icon: LayoutDashboard },
+                  { label: "My tasks", href: `${base}/tasks`, icon: CheckSquare, badge: myOpenTasks },
+                ],
+              },
+              {
+                title: "On the floor",
+                items: [
+                  { label: "Store dispatch", href: `${base}/stores`, icon: Truck },
+                  { label: "Point of Sale", href: `${base}/pos`, icon: Store },
+                  { label: "Scan", href: `${base}/scan`, icon: ScanLine },
+                  { label: "Quick entry", href: `${base}/quick`, icon: PenLine },
+                  { label: "Stock count", href: `${base}/count`, icon: ClipboardCheck },
+                  { label: "Warehouse", href: `${base}/warehouse`, icon: Warehouse, menu: "warehouse" },
+                ],
+              },
+              { title: "ERP", items: moduleItems },
+              {
+                title: "Me & team",
+                items: [
+                  {
+                    label: "Shift handover",
+                    href: `${base}/handover`,
+                    icon: MessageSquareText,
+                    badge: unreadNotes,
+                  },
+                  { label: "My performance", href: `${base}/performance`, icon: Gauge },
+                  { label: "Reports", href: `${base}/reports`, icon: FileText },
+                ],
+              },
+            ];
 
-  // bottom tabs on mobile (reps only)
-  const bottom: NavItem[] = [
-    { label: "Tasks", href: `${base}/tasks`, icon: CheckSquare, badge: myOpenTasks },
-    { label: "POS", href: `${base}/pos`, icon: Store },
-    { label: "Scan", href: `${base}/scan`, icon: ScanLine },
-    { label: "Entry", href: `${base}/quick`, icon: PenLine },
-    { label: "Count", href: `${base}/count`, icon: ClipboardCheck },
-  ];
+  // bottom tabs on mobile (reps and store managers)
+  const hasBottom = isRep || role === "store";
+  const bottom: NavItem[] =
+    role === "store"
+      ? [
+          { label: "Home", href: base, icon: LayoutDashboard },
+          { label: "POS", href: `${base}/pos`, icon: Store },
+          { label: "Request", href: `${base}/stores/new`, icon: PackagePlus },
+          { label: "Deliveries", href: `${base}/stores/transfers`, icon: Truck, badge: incoming },
+          { label: "Stock", href: `${base}/stores/${myStore?.id ?? ""}`, icon: Boxes },
+        ]
+      : [
+          { label: "Tasks", href: `${base}/tasks`, icon: CheckSquare, badge: myOpenTasks },
+          { label: "POS", href: `${base}/pos`, icon: Store },
+          { label: "Scan", href: `${base}/scan`, icon: ScanLine },
+          { label: "Entry", href: `${base}/quick`, icon: PenLine },
+          { label: "Count", href: `${base}/count`, icon: ClipboardCheck },
+        ];
 
   const open = (label: string) => {
     if (timer.current) clearTimeout(timer.current);
@@ -627,9 +676,11 @@ export default function Shell({
 
   const roleBadge = isAdmin
     ? "bg-ink-900 text-white"
-    : isRep
-      ? "bg-sky-50 text-sky-700 ring-1 ring-sky-200"
-      : "bg-violet-50 text-violet-700 ring-1 ring-violet-200";
+    : role === "store"
+      ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
+      : isRep
+        ? "bg-sky-50 text-sky-700 ring-1 ring-sky-200"
+        : "bg-violet-50 text-violet-700 ring-1 ring-violet-200";
 
   return (
     <div className="min-h-screen">
@@ -710,13 +761,13 @@ export default function Shell({
             </div>
           )}
         </header>
-        <main className={`mx-auto max-w-7xl p-4 lg:p-8 ${isRep ? "pb-24 lg:pb-8" : ""}`}>{children}</main>
+        <main className={`mx-auto max-w-7xl p-4 lg:p-8 ${hasBottom ? "pb-24 lg:pb-8" : ""}`}>{children}</main>
       </div>
 
-      {isRep && (
+      {hasBottom && (
         <nav className="no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
           {bottom.map((b) => {
-            const on = pathname.startsWith(b.href);
+            const on = b.href === base ? pathname === base : pathname.startsWith(b.href);
             return (
               <Link
                 key={b.href}
