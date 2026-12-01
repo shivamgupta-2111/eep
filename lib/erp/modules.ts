@@ -127,6 +127,7 @@ export const MODULES: ModuleDef[] = [
       {
         title: "Purchasing",
         links: [
+          page("Buy stock (reorder)", "reorder", ["admin"]),
           page("Suppliers", "suppliers", ["admin"]),
           doc("material-request"),
           doc("supplier-quotation"),

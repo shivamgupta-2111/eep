@@ -38,7 +38,7 @@ import {
   type PosItem,
 } from "@/lib/erp/pos";
 import { SECTION_META, fmtDateTime } from "@/lib/utils";
-import { Modal } from "@/components/ui";
+import { Modal, modalOpen } from "@/components/ui";
 import LinkInput from "@/components/erp/LinkInput";
 import Scanner from "@/components/Scanner";
 import Receipt, { printReceipt, rs } from "./Receipt";
@@ -78,6 +78,8 @@ export default function Terminal({
   const [closeErr, setCloseErr] = useState<string | null>(null);
   const [scan, setScan] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const sheetRef = useRef(false);
+  sheetRef.current = sheet;
   const [holdNote, setHoldNote] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
 
@@ -241,6 +243,15 @@ export default function Terminal({
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement)?.closest("input,textarea,select");
+      if (modalOpen() || e.defaultPrevented) return;
+      if (e.key === "Escape") {
+        if (sheetRef.current) setSheet(false);
+        else if (e.target === search.current) {
+          setQ("");
+          search.current?.blur();
+        }
+        return;
+      }
       if (e.key === "F2" || (e.key === "/" && !typing)) {
         e.preventDefault();
         search.current?.focus();
@@ -574,7 +585,10 @@ export default function Terminal({
                       {n}
                     </span>
                   )}
-                  <span className="line-clamp-3 break-words pr-6 text-sm font-medium leading-snug" title={i.name}>
+                  <span
+                    className="line-clamp-3 break-words pr-6 text-sm font-medium leading-snug"
+                    title={i.name}
+                  >
                     {i.name}
                   </span>
                   <span className="mt-0.5 text-[11px] text-slate-400">{i.code}</span>

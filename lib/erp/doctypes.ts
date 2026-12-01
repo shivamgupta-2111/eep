@@ -3456,12 +3456,12 @@ export function makePurchaseOrders(
 ): { made: string[]; skipped: string[] } {
   const bySupplier = new Map<
     string,
-    { refId: string; name: string; qty: number; unitPrice: number; section: "grocery" | "bright-idea" }[]
+    { refId: string; name: string; qty: number; unitPrice: number; section: Section }[]
   >();
   const skipped: string[] = [];
   for (const row of src.rows ?? []) {
     const it = item(d, row.itemCode);
-    if (!it || it.section === "raw-material") {
+    if (!it) {
       skipped.push(row.itemName ?? row.itemCode);
       continue;
     }
@@ -3499,7 +3499,7 @@ export function makePurchaseOrders(
       };
       d.suppliers.push(sup);
     }
-    for (const section of ["grocery", "bright-idea"] as const) {
+    for (const section of ["grocery", "bright-idea", "raw-material"] as const) {
       const ls = lines.filter((l) => l.section === section);
       if (!ls.length) continue;
       const n = Math.max(3000, ...d.purchaseOrders.map((p) => Number(p.poNo.split("-")[1]) || 0)) + 1;

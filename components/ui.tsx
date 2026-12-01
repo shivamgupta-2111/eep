@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { X } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 export function PageHeader({
   title,
@@ -119,6 +119,12 @@ export function TabButtons<T extends string>({
   );
 }
 
+/** open modals, newest last. Esc and Enter only go to the top one */
+const modalStack: symbol[] = [];
+
+/** true while any modal is open, so page-level shortcuts can stay out of the way */
+export const modalOpen = () => modalStack.length > 0;
+
 export function Modal({
   open,
   onClose,
@@ -132,21 +138,76 @@ export function Modal({
   children: React.ReactNode;
   size?: "md" | "lg" | "xl";
 }) {
+  const box = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     if (!open) return;
-    const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const me = Symbol("modal");
+    modalStack.push(me);
+    const back = document.activeElement as HTMLElement | null;
+    // put the cursor in the first field so you can type straight away
+    const first = box.current?.querySelector<HTMLElement>(
+      "input:not([type=hidden]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled])",
+    );
+    (first ?? box.current)?.focus({ preventScroll: true });
+    const h = (e: KeyboardEvent) => {
+      // only the modal on top reacts, so Esc in a modal opened from another modal closes just that one
+      if (modalStack[modalStack.length - 1] !== me || e.defaultPrevented) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+      const t = e.target as HTMLElement | null;
+      if (!t || !box.current?.contains(t) || t.tagName !== "INPUT") return;
+      const inp = t as HTMLInputElement;
+      if (["checkbox", "radio", "file", "button", "submit", "search"].includes(inp.type)) return;
+      // search and pick-from-list boxes use Enter themselves
+      if (
+        /search|scan/i.test(inp.placeholder) ||
+        inp.getAttribute("aria-autocomplete") ||
+        t.closest("[data-no-enter]")
+      )
+        return;
+      if (t.closest("form")) return; // the form submits itself
+      // Enter in a field = press the main button of this modal
+      const btns = [...box.current.querySelectorAll<HTMLButtonElement>("button.btn-primary")].filter(
+        (b) => !b.disabled && b.offsetParent !== null,
+      );
+      // only when there is one clear main button, so Enter never guesses between two actions
+      const main = btns.length === 1 ? btns[0] : null;
+      if (main) {
+        e.preventDefault();
+        main.click();
+      }
+    };
     window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [open, onClose]);
+    return () => {
+      window.removeEventListener("keydown", h);
+      const i = modalStack.indexOf(me);
+      if (i >= 0) modalStack.splice(i, 1);
+      if (back && document.contains(back)) back.focus({ preventScroll: true });
+    };
+  }, [open]);
   if (!open) return null;
   return (
     <div
       className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-2 pt-4 sm:p-4 sm:pt-[10vh]"
-      onClick={onClose}
+      onMouseDown={(e) => {
+        // close on a click on the dark backdrop only, not when a text selection ends outside the box
+        if (e.target === e.currentTarget) onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
     >
       <div
-        className={`card w-full p-4 sm:p-5 ${size === "xl" ? "max-w-4xl" : size === "lg" ? "max-w-2xl" : "max-w-lg"}`}
+        ref={box}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
+        className={`card w-full p-4 outline-none sm:p-5 ${size === "xl" ? "max-w-4xl" : size === "lg" ? "max-w-2xl" : "max-w-lg"}`}
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{title}</h2>

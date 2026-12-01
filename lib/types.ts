@@ -203,7 +203,7 @@ export interface PurchaseOrder {
   id: string;
   poNo: string;
   supplierId: string;
-  section: "grocery" | "bright-idea";
+  section: Section;
   lines: POLine[];
   createdOn: string;
   createdBy: string;

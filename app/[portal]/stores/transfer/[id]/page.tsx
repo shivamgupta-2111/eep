@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, Ban, Check, PackageCheck, Printer, Truck, X } from "lucide-react";
+import { ArrowLeft, Ban, Check, PackageCheck, Printer, ShoppingCart, Truck, X } from "lucide-react";
 import type { Rec, Row } from "@/lib/erp/types";
 import { useStore } from "@/lib/store";
 import { DOCTYPES, cancelRec } from "@/lib/erp/doctypes";
@@ -63,7 +63,28 @@ export default function TransferPage() {
             : null;
 
   const inputCol = mode === "approve" || mode === "pack" || mode === "receive";
+
+  /** receiving: "arrived" is everything that came off the vehicle (blank = all that was sent),
+   *  "damaged" is how many of those are broken */
+  const count = (r: Row) => {
+    const sent = Number(r.pickedQty) || 0;
+    const a = num(qty[r.itemCode] ?? "");
+    const arrived = isNaN(a) ? sent : a;
+    const damaged = num(dmg[r.itemCode] ?? "") || 0;
+    const problem =
+      arrived < 0 || damaged < 0
+        ? "Numbers can't be negative"
+        : arrived > sent
+          ? `Only ${sent} were sent. Count again`
+          : damaged > arrived
+            ? `Damaged can't be more than arrived (${arrived})`
+            : "";
+    return { sent, arrived, damaged, good: arrived - damaged, short: sent - arrived, problem };
+  };
+  const receiveProblems =
+    mode === "receive" ? rows.filter((r) => (Number(r.pickedQty) || 0) > 0 && count(r).problem) : [];
   const avail = (r: Row) => legacyQty(data, item(data, r.itemCode)!, r.fromWarehouse);
+  const short = mode === "approve" ? rows.filter((r) => avail(r) < r.requestedQty) : [];
 
   return (
     <div className="space-y-5">
@@ -194,21 +215,22 @@ export default function TransferPage() {
                 {(mode === "approve" || mode === "pack") && <th className="th text-right">In warehouse</th>}
                 {inputCol && (
                   <th className="th no-print">
-                    {mode === "approve" ? "Approve" : mode === "pack" ? "Picked" : "Received OK"}
+                    {mode === "approve" ? "Approve" : mode === "pack" ? "Picked" : "Arrived"}
                   </th>
                 )}
-                {mode === "receive" && <th className="th no-print">Damaged</th>}
+                {mode === "receive" && <th className="th no-print">Of those, damaged</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {rows.map((r) => {
                 const def =
-                  mode === "approve" ? r.requestedQty : mode === "pack" ? r.approvedQty : r.pickedQty;
+                  mode === "approve"
+                    ? Math.max(0, Math.min(r.requestedQty, avail(r)))
+                    : mode === "pack"
+                      ? r.approvedQty
+                      : r.pickedQty;
                 const loss = (r.damagedQty ?? 0) + (r.shortQty ?? 0);
-                const rec = num(qty[r.itemCode] ?? "");
-                const dm = num(dmg[r.itemCode] ?? "") || 0;
-                // a blank "received" means everything that wasn't damaged arrived
-                const shortNow = mode === "receive" && !isNaN(rec) ? (r.pickedQty ?? 0) - rec - dm : 0;
+                const c = mode === "receive" ? count(r) : null;
                 return (
                   <tr key={r.itemCode}>
                     <td className="td">
@@ -245,7 +267,7 @@ export default function TransferPage() {
                     )}
                     {(mode === "approve" || mode === "pack") && (
                       <td
-                        className={`td text-right tabular-nums ${avail(r) < def ? "font-medium text-red-700" : "text-slate-500"}`}
+                        className={`td text-right tabular-nums ${avail(r) < r.requestedQty ? "font-medium text-red-700" : "text-slate-500"}`}
                       >
                         {avail(r)}
                       </td>
@@ -256,12 +278,19 @@ export default function TransferPage() {
                           aria-label={`${mode} ${r.itemName}`}
                           className="input w-24 text-right tabular-nums"
                           inputMode="decimal"
-                          placeholder={String(mode === "receive" ? Math.max(0, (def ?? 0) - dm) : (def ?? 0))}
+                          placeholder={String(def ?? 0)}
                           value={qty[r.itemCode] ?? ""}
                           onChange={(e) => setQty((q) => ({ ...q, [r.itemCode]: e.target.value }))}
                         />
-                        {mode === "receive" && shortNow > 0 && (
-                          <span className="mt-1 block text-xs text-red-700">{shortNow} short</span>
+                        {c && (c.problem || c.short > 0 || c.damaged > 0) && (
+                          <span
+                            className={`mt-1 block text-xs ${c.problem ? "font-medium text-red-700" : "text-amber-700"}`}
+                          >
+                            {c.problem ||
+                              [c.short > 0 && `${c.short} short`, c.damaged > 0 && `${c.good} good`]
+                                .filter(Boolean)
+                                .join(" · ")}
+                          </span>
                         )}
                       </td>
                     )}
@@ -286,7 +315,8 @@ export default function TransferPage() {
         {inputCol && (
           <p className="no-print border-t border-slate-100 px-5 py-2 text-xs text-slate-500">
             Leave a box empty to use the grey number.
-            {mode === "receive" && " Anything not entered as received or damaged counts as short."}
+            {mode === "receive" &&
+              " Arrived = everything that came off the vehicle, broken ones included. Anything that didn't arrive counts as short."}
           </p>
         )}
       </div>
@@ -297,6 +327,21 @@ export default function TransferPage() {
           {mode === "approve" && (
             <>
               <h2 className="font-semibold">Approve this request</h2>
+              {short.length > 0 && (
+                <div className="mt-2 flex flex-wrap items-center gap-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+                  <span className="min-w-0 flex-1">
+                    The warehouse doesn&apos;t have enough of {short.length} item{short.length > 1 ? "s" : ""}{" "}
+                    ({short.map((r) => r.itemName).join(", ")}). Buy the shortfall from a supplier, or approve
+                    what you have now (the boxes already show the most you can send).
+                  </span>
+                  <Link
+                    href={`/admin/reorder?items=${short.map((r) => `${r.itemCode}:${r.requestedQty - Math.max(0, avail(r))}`).join(",")}&from=${t.name}`}
+                    className="btn bg-red-600 px-3 py-1.5 text-xs text-white hover:bg-red-700"
+                  >
+                    <ShoppingCart size={14} /> Buy from supplier
+                  </Link>
+                </div>
+              )}
               <p className="mt-1 text-sm text-slate-500">
                 Lower a quantity if the warehouse can&apos;t spare it, or set it to 0 to leave the item out.
               </p>
@@ -336,7 +381,7 @@ export default function TransferPage() {
                             d,
                             user!,
                             t.id,
-                            qmap((r) => r.requestedQty),
+                            qmap((r) => Math.max(0, Math.min(r.requestedQty, avail(r)))),
                             form.note ?? "",
                           ),
                         "Approved. The warehouse can now pick it.",
@@ -466,8 +511,8 @@ export default function TransferPage() {
             <>
               <h2 className="font-semibold">Receive at {t.storeName}</h2>
               <p className="mt-1 text-sm text-slate-500">
-                Count what came off the vehicle. Anything not entered as received or damaged counts as short.
-                Short and damaged goods are written off.
+                Count everything that came off the vehicle and type it in Arrived (leave it empty if it all
+                came). If some are broken, type how many in Damaged. Short and damaged goods are written off.
               </p>
               <input
                 className="input mt-3"
@@ -475,8 +520,15 @@ export default function TransferPage() {
                 value={form.note ?? ""}
                 onChange={(e) => setForm({ ...form, note: e.target.value })}
               />
+              {receiveProblems.length > 0 && (
+                <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+                  Check {receiveProblems.map((r) => r.itemName).join(", ")}:{" "}
+                  {count(receiveProblems[0]).problem.toLowerCase()}.
+                </p>
+              )}
               <button
                 className="btn mt-4 bg-emerald-600 text-white hover:bg-emerald-700"
+                disabled={receiveProblems.length > 0}
                 onClick={() =>
                   act(
                     (d) =>
@@ -486,16 +538,8 @@ export default function TransferPage() {
                         t.id,
                         Object.fromEntries(
                           rows.map((r) => {
-                            const rec = num(qty[r.itemCode] ?? "");
-                            return [
-                              r.itemCode,
-                              {
-                                received: isNaN(rec)
-                                  ? Math.max(0, r.pickedQty - (num(dmg[r.itemCode] ?? "") || 0))
-                                  : rec,
-                                damaged: num(dmg[r.itemCode] ?? "") || 0,
-                              },
-                            ];
+                            const c = count(r);
+                            return [r.itemCode, { received: Math.max(0, c.good), damaged: c.damaged }];
                           }),
                         ),
                         form.note ?? "",

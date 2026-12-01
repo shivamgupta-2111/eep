@@ -52,6 +52,17 @@ Hover over Warehouse in the sidebar and a popup shows the three sections.
 - Selling dashboard, Customers, Quotation, Sales Invoice, Delivery Note.
 - Reports: Sales Analytics, Sales Register (counter bills included).
 
+**Buy stock** (admin sidebar → Buy stock)
+
+- Lists everything the warehouse needs to buy:
+  - **Out:** none left.
+  - **Short for stores:** stores have asked for more than the warehouse has.
+  - **Low:** at or under the reorder level.
+  - **On order:** already covered by open purchase orders.
+- Suggested quantity is enough to get back to 2 × the reorder level, plus what stores have asked for, minus what's already on order. It uses the usual supplier and the last price paid.
+- Tick items and click "Create & send to suppliers" to make one purchase order per supplier. Receiving the PO puts the stock into the warehouse.
+- The bell alerts the admin by name when an item runs out (for grocery that includes an empty store room, since stores are supplied from there), with one click to Buy stock with the quantity filled in. Low items get a separate "running low" alert. A store request the warehouse can't cover shows a "Buy from supplier" button that opens Buy stock with the shortfall filled in.
+
 **Stores & dispatch** (sidebar → Stores & dispatch)
 
 - 8 stores across Delhi NCR (Connaught Place, Karol Bagh, Lajpat Nagar, Dwarka, Rohini, Noida Sector 18, Gurugram, Saket). Each has its own stock location, a Store Manager login and a POS counter that sells all three sections from the store's shelf.
@@ -157,3 +168,8 @@ lib/
 - `npm run dev`: start the dev server
 - `npm run build`: production build
 - `npm run format`: format the code with Prettier
+
+### Deliveries and keyboard
+
+- After you receive a purchase order it shows a green **Delivered** badge with the date (**Part delivered** if only some came). You see it in three places: "Orders from suppliers" at the top of Buy stock (waiting orders have a Receive button there), on the item's line ("delivered 01 Dec"), and in the Delivered tab of Purchase orders.
+- **Esc** closes the open box, the alerts list or the phone menu. It only closes the top box when one box opened another. **Enter** in a field presses the box's main button, but only when there is just one. **Ctrl+S** saves a document form, **Ctrl+Enter** submits it. In POS, **F2** goes to search (Esc clears it) and **F9** takes payment.

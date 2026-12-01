@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { PackageCheck, Plus, Send, Trash2, XCircle } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { CheckCircle2, PackageCheck, Plus, Send, ShoppingCart, Trash2, XCircle } from "lucide-react";
 import { useStore } from "@/lib/store";
 import type { POLine, POStatus, PurchaseOrder } from "@/lib/types";
 import { Field, Modal, NoAccess, PageHeader, StatCard, TabButtons, Table } from "@/components/ui";
@@ -14,9 +15,11 @@ type Filter = "open" | POStatus | "all";
 
 export default function PurchaseOrders() {
   const { data, user, update } = useStore();
-  const [filter, setFilter] = useState<Filter>("open");
+  const params = useSearchParams();
+  const [filter, setFilter] = useState<Filter>((params.get("tab") as Filter) || "open");
   const [creating, setCreating] = useState(false);
-  const [viewId, setViewId] = useState<string | null>(null);
+  const [viewId, setViewId] = useState<string | null>(params.get("po"));
+  const [flash, setFlash] = useState("");
   const [receiving, setReceiving] = useState<PurchaseOrder | null>(null);
   if (user!.role !== "admin") return <NoAccess />;
 
@@ -43,13 +46,18 @@ export default function PurchaseOrders() {
         title="Purchase orders"
         subtitle="Order from suppliers, track deliveries, and stock is added automatically when goods arrive."
         actions={
-          <button className="btn-primary" onClick={() => setCreating(true)}>
-            <Plus size={16} /> New PO
-          </button>
+          <>
+            <Link href="/admin/reorder" className="btn-ghost">
+              <ShoppingCart size={16} /> What to buy
+            </Link>
+            <button className="btn-primary" onClick={() => setCreating(true)}>
+              <Plus size={16} /> New PO
+            </button>
+          </>
         }
       />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Open POs" value={open.length} hint="Sent or partly received" />
+        <StatCard label="Open POs" value={open.length} hint="Ordered or part delivered" />
         <StatCard label="Value on order" value={fmtMoney(open.reduce((s, p) => s + poValue(p), 0))} />
         <StatCard
           label="Overdue deliveries"
@@ -57,10 +65,23 @@ export default function PurchaseOrders() {
           tone={open.some(poOverdue) ? "danger" : "good"}
         />
         <StatCard
-          label="Received this month"
+          label="Delivered this month"
           value={data.purchaseOrders.filter((p) => p.receivedOn?.startsWith(ym)).length}
         />
       </div>
+
+      {flash && (
+        <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          <CheckCircle2 size={18} className="mt-0.5 shrink-0" />
+          <div className="flex-1">
+            <p className="font-semibold">{flash}</p>
+            <p>It now shows as Delivered below and in Buy stock, and the supplier bill was raised.</p>
+          </div>
+          <button className="text-emerald-700 hover:underline" onClick={() => setFlash("")}>
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <TabButtons
         active={filter}
@@ -68,9 +89,21 @@ export default function PurchaseOrders() {
         tabs={[
           { id: "open", label: "Open" },
           { id: "draft", label: "Draft" },
-          { id: "sent", label: "Sent" },
-          { id: "partial", label: "Partial" },
-          { id: "received", label: "Received" },
+          {
+            id: "sent",
+            label: "Ordered",
+            count: data.purchaseOrders.filter((p) => p.status === "sent").length,
+          },
+          {
+            id: "partial",
+            label: "Part delivered",
+            count: data.purchaseOrders.filter((p) => p.status === "partial").length,
+          },
+          {
+            id: "received",
+            label: "Delivered",
+            count: data.purchaseOrders.filter((p) => p.status === "received").length,
+          },
           { id: "cancelled", label: "Cancelled" },
           { id: "all", label: "All" },
         ]}
@@ -84,7 +117,7 @@ export default function PurchaseOrders() {
             <th className="th">Supplier</th>
             <th className="th">Section</th>
             <th className="th">Created</th>
-            <th className="th">Expected</th>
+            <th className="th">Expected / delivered</th>
             <th className="th text-right">Value</th>
             <th className="th">Status</th>
             <th className="th no-print" />
@@ -105,10 +138,16 @@ export default function PurchaseOrders() {
             </td>
             <td className="td">{SECTION_META[p.section].label}</td>
             <td className="td">{fmtDate(p.createdOn)}</td>
-            <td className="td">{fmtDate(p.expectedOn)}</td>
+            <td className="td">
+              {p.status === "received" && p.receivedOn ? (
+                <span className="font-medium text-emerald-700">Delivered {fmtDate(p.receivedOn)}</span>
+              ) : (
+                fmtDate(p.expectedOn)
+              )}
+            </td>
             <td className="td text-right tabular-nums">{fmtMoney(poValue(p))}</td>
             <td className="td">
-              <POStatusBadge po={p} />
+              <POStatusBadge po={p} showDate={false} />
             </td>
             <td className="td no-print text-right" onClick={(e) => e.stopPropagation()}>
               {p.status === "draft" && (
@@ -127,7 +166,16 @@ export default function PurchaseOrders() {
       </Table>
 
       {creating && <CreatePO onClose={() => setCreating(false)} />}
-      {receiving && <ReceivePOModal po={receiving} onClose={() => setReceiving(null)} />}
+      {receiving && (
+        <ReceivePOModal
+          po={receiving}
+          onClose={() => setReceiving(null)}
+          onDone={(m) => {
+            setFlash(m);
+            setFilter(m.includes("part delivered") ? "partial" : "received");
+          }}
+        />
+      )}
 
       <Modal
         open={!!view}
@@ -142,14 +190,14 @@ export default function PurchaseOrders() {
                 Created {fmtDate(view.createdOn)} by {view.createdBy}
               </span>
               <span>· Expected {fmtDate(view.expectedOn)}</span>
-              {view.receivedOn && <span>· Received {fmtDate(view.receivedOn)}</span>}
+              {view.receivedOn && <span>· Delivered {fmtDate(view.receivedOn)}</span>}
             </div>
             <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
               {view.lines.map((l, i) => (
                 <div key={i} className="flex items-center gap-3 px-3 py-2 text-sm">
                   <span className="min-w-0 flex-1 truncate">{l.name}</span>
                   <span className="tabular-nums text-slate-500">
-                    {l.receivedQty}/{l.qty}
+                    {l.receivedQty} of {l.qty} delivered
                   </span>
                   <span className="w-20 text-right tabular-nums">₹{l.unitPrice}</span>
                   <span className="w-24 text-right font-medium tabular-nums">

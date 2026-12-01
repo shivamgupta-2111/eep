@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Star } from "lucide-react";
+import { PackageCheck, Star } from "lucide-react";
+import { fmtDate } from "@/lib/utils";
 import { useStore } from "@/lib/store";
 import { receivePO } from "@/lib/actions";
 import type { POStatus, PurchaseOrder } from "@/lib/types";
@@ -16,10 +17,25 @@ export const PO_TONE: Record<POStatus, "muted" | "info" | "warn" | "good" | "dan
   cancelled: "danger",
 };
 
-export function POStatusBadge({ po }: { po: PurchaseOrder }) {
+/** plain words for each PO status */
+export const PO_LABEL: Record<POStatus, string> = {
+  draft: "Draft",
+  sent: "Ordered",
+  partial: "Part delivered",
+  received: "Delivered",
+  cancelled: "Cancelled",
+};
+
+export function POStatusBadge({ po, showDate = true }: { po: PurchaseOrder; showDate?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-1">
-      <Badge tone={PO_TONE[po.status]}>{po.status}</Badge>
+    <span className="inline-flex flex-wrap items-center gap-1">
+      <Badge tone={PO_TONE[po.status]}>
+        {po.status === "received" && <PackageCheck size={12} className="-ml-0.5 mr-0.5 inline" />}
+        {PO_LABEL[po.status]}
+      </Badge>
+      {showDate && po.status === "received" && po.receivedOn && (
+        <span className="text-xs text-slate-500">on {fmtDate(po.receivedOn)}</span>
+      )}
       {poOverdue(po) && <Badge tone="danger">overdue</Badge>}
     </span>
   );
@@ -54,7 +70,16 @@ export function Stars({
   );
 }
 
-export function ReceivePOModal({ po, onClose }: { po: PurchaseOrder; onClose: () => void }) {
+export function ReceivePOModal({
+  po,
+  onClose,
+  onDone,
+}: {
+  po: PurchaseOrder;
+  onClose: () => void;
+  /** called with a one-line summary once the delivery is booked in */
+  onDone?: (msg: string) => void;
+}) {
   const { data, run, user } = useStore();
   const [qtys, setQtys] = useState(po.lines.map((l) => l.qty - l.receivedQty));
   const [rating, setRating] = useState(0);
@@ -104,8 +129,17 @@ export function ReceivePOModal({ po, onClose }: { po: PurchaseOrder; onClose: ()
           className="btn-primary"
           onClick={() => {
             const e = run((d) => receivePO(d, po.id, qtys, rating || undefined, user!.name));
-            if (e) setErr(e);
-            else onClose();
+            if (e) return setErr(e);
+            const got = po.lines
+              .map((l, i) => (qtys[i] > 0 ? `${qtys[i]} ${l.name}` : ""))
+              .filter(Boolean)
+              .join(", ");
+            const full = po.lines.every((l, i) => l.receivedQty + (qtys[i] || 0) >= l.qty);
+            onDone?.(
+              `${po.poNo} ${full ? "delivered" : "part delivered"}: ${got || "nothing"} added to stock` +
+                (full ? "" : ". The rest stays on order"),
+            );
+            onClose();
           }}
         >
           Confirm receipt

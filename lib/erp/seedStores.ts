@@ -155,11 +155,17 @@ export function seedStores(d: ErpData, rnd: () => number) {
     s: number,
     n: number,
     until: "Requested" | "Approved" | "Packed" | "In transit" | "Received" | "Issues" | "Rejected",
-    opts: { priority?: string; notes?: string; byAdmin?: boolean } = {},
+    opts: {
+      priority?: string;
+      notes?: string;
+      byAdmin?: boolean;
+      extra?: { itemCode: string; qty: number }[];
+    } = {},
   ) => {
     const st = storeList[s];
     const mgr = managers[s];
-    const lines = basket();
+    const extra = opts.extra ?? [];
+    const lines = [...basket().filter((l) => !extra.some((x) => x.itemCode === l.itemCode)), ...extra];
     if (!lines.length) return;
     const res = requestStock(d, opts.byAdmin ? admin : mgr, st.name, lines, {
       date: day(n),
@@ -182,7 +188,9 @@ export function seedStores(d: ErpData, rnd: () => number) {
     const approved = Object.fromEntries(
       t.rows!.map((r: Row) => [
         r.itemCode,
-        rnd() < 0.15 ? Math.max(1, Math.floor(r.requestedQty * 0.6)) : r.requestedQty,
+        rnd() < 0.15 && !extra.some((x) => x.itemCode === r.itemCode)
+          ? Math.max(1, Math.floor(r.requestedQty * 0.6))
+          : r.requestedQty,
       ]),
     );
     if (!ok(approve(d, admin, id, approved, "", at(n, 10, int(0, 59))), "approve") || until === "Approved")
@@ -376,11 +384,26 @@ export function seedStores(d: ErpData, rnd: () => number) {
     back(5, 0, false);
   }
 
-  flow(0, 1, "In transit", { priority: "Urgent", notes: "Diwali stock-up" });
+  // a slow Bright Idea line: the Diwali order takes every last one
+  const ghee = recs(d, "item")
+    .filter((x) => x.section === "bright-idea" && !x.hasSerial && legacyQty(d, x, WH.bright) > 0)
+    .sort((a, b) => legacyQty(d, a, WH.bright) - legacyQty(d, b, WH.bright))[0];
+  const lastGhee = ghee ? legacyQty(d, ghee, WH.bright) : 0;
+  flow(0, 1, "In transit", {
+    priority: "Urgent",
+    notes: "Diwali stock-up",
+    extra: lastGhee > 0 ? [{ itemCode: ghee.name, qty: lastGhee }] : [],
+  });
   flow(5, 2, "In transit");
   flow(1, 0, "Packed");
   flow(2, 0, "Approved");
-  flow(3, 0, "Requested", { priority: "Urgent", notes: "Out of rice and atta" });
+  // Dwarka wants more rice than the warehouse has
+  const rice = recs(d, "item").find((x) => /basmati/i.test(x.itemName))!;
+  flow(3, 0, "Requested", {
+    priority: "Urgent",
+    notes: "Out of rice and atta",
+    extra: [{ itemCode: rice.name, qty: legacyQty(d, rice, WH.groceryStore) + 200 }],
+  });
   flow(4, 0, "Requested");
   flow(6, 3, "Issues");
   flow(7, 3, "Rejected", { notes: "Extra order" });

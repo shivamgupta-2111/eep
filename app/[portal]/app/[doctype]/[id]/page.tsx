@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Ban, Check, ChevronDown, Plus, Printer, Save, Trash2, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import {
@@ -25,7 +25,7 @@ import { accountName, allGL, item, legacyQty, recs, whName } from "@/lib/erp/led
 import { setDraft, takeDraft } from "@/lib/erp/handoff";
 import type { Rec, Row } from "@/lib/erp/types";
 import LinkInput from "@/components/erp/LinkInput";
-import { Badge, Card, NoAccess } from "@/components/ui";
+import { Badge, Card, NoAccess, modalOpen } from "@/components/ui";
 import { fmtDate, fmtMoney } from "@/lib/utils";
 import type { ErpData } from "@/lib/types";
 
@@ -205,6 +205,24 @@ export default function DocFormPage() {
     return () => clearTimeout(t);
   }, [flash]);
 
+  // Ctrl+S saves, Ctrl+Enter submits (like ERPNext)
+  const keys = useRef({ save: () => {}, submit: () => {}, ok: false, canSubmit: false, dirty: false });
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || modalOpen()) return;
+      const k = keys.current;
+      if (e.key.toLowerCase() === "s") {
+        e.preventDefault(); // never the browser's "save page" box
+        if (k.ok && k.dirty) k.save();
+      } else if (e.key === "Enter" && k.canSubmit) {
+        e.preventDefault();
+        k.submit();
+      }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
+
   if (!dt) return <p className="text-sm text-slate-500">Unknown document type.</p>;
   if (!dt.view.includes(user!.role)) return <NoAccess />;
   if (!isNew && !saved) return <p className="text-sm text-slate-500">Not found.</p>;
@@ -251,6 +269,13 @@ export default function DocFormPage() {
     if (err) return setError(err);
     setFlash("Submitted");
     if (isNew) router.replace(`/${portal}/app/${dt.key}/${copy.id}`);
+  };
+  keys.current = {
+    save: doSave,
+    submit: doSubmit,
+    ok: !locked,
+    canSubmit: !locked && !!dt.submittable,
+    dirty,
   };
   const doCancel = () => {
     if (!confirm(`Cancel ${draft.name}? This reverses its accounting and stock entries.`)) return;
@@ -422,12 +447,13 @@ export default function DocFormPage() {
               className={dt.submittable ? "btn-ghost" : "btn-primary"}
               onClick={doSave}
               disabled={!dirty}
+              title="Save (Ctrl+S)"
             >
               <Save size={16} /> Save
             </button>
           )}
           {!locked && dt.submittable && (
-            <button className="btn-primary" onClick={doSubmit}>
+            <button className="btn-primary" onClick={doSubmit} title="Submit (Ctrl+Enter)">
               <Check size={16} /> Submit
             </button>
           )}

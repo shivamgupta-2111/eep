@@ -40,7 +40,9 @@ import {
 import { poOverdue } from "@/lib/perf";
 import { EXECUTIVE_LINKS, MODULES, visibleGroups, type ModGroup } from "@/lib/erp/modules";
 import { useStore } from "@/lib/store";
+import { modalOpen } from "@/components/ui";
 import { isOpen, storeOfUser, storeSummary, transfers } from "@/lib/erp/stores";
+import { reorderRows } from "@/lib/erp/reorder";
 import type { Role } from "@/lib/types";
 import type { Section } from "@/lib/types";
 import { SECTION_META, daysUntil, isLow } from "@/lib/utils";
@@ -137,6 +139,47 @@ export function useAlerts() {
         tone: "danger",
       });
     if (user?.role === "admin") {
+      const rr = reorderRows(data);
+      const outRows = rr.filter((r) => r.status === "Out");
+      const out = outRows.length;
+      const short = rr.filter((r) => r.status === "Short for stores").length;
+      const lowCount = rr.filter((r) => r.status === "Low").length;
+      const coming = rr.filter((r) => r.empty && r.status === "On order");
+      if (coming.length)
+        list.push({
+          text:
+            (coming.length <= 2 ? coming.map((r) => r.name).join(", ") : `${coming.length} items`) +
+            " ran out. Already on order, check the purchase order",
+          href: "purchase-orders",
+          tone: "warn",
+        });
+      if (lowCount)
+        list.push({
+          text: `${lowCount} item${lowCount > 1 ? "s are" : " is"} running low. Buy stock`,
+          href: "reorder",
+          tone: "warn",
+        });
+      if (out || short)
+        list.unshift({
+          text:
+            [
+              out &&
+                (out <= 3
+                  ? outRows.map((r) => r.name).join(", ") + " out of stock"
+                  : outRows
+                      .slice(0, 2)
+                      .map((r) => r.name)
+                      .join(", ") + ` and ${out - 2} more out of stock`),
+              short && `${short} short for store requests`,
+            ]
+              .filter(Boolean)
+              .join(", ") + ". Buy from suppliers",
+          href: out
+            ? "reorder?items=" +
+              outRows.map((r) => `${r.code}:${r.suggest || r.reorderLevel * 2 || 1}`).join(",")
+            : "reorder",
+          tone: "danger",
+        });
       const pend = data.approvals.filter((a) => a.status === "pending").length;
       if (pend)
         list.unshift({
@@ -327,6 +370,18 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
     setBellOpen(false);
   }, [pathname]);
 
+  // Esc closes whatever is popped open: alerts, the mobile menu, a sub-menu
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || modalOpen()) return;
+      setBellOpen(false);
+      setMobileOpen(false);
+      setFly(null);
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
+
   if (!user) return null;
   const role = user.role;
   const sections = user.sections;
@@ -358,6 +413,9 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
   const myStore = role === "store" ? storeOfUser(data, user) : undefined;
   const incoming = myStore ? storeSummary(data, myStore).inTransit.length : 0;
   const openTransfers = transfers(data).filter(isOpen).length;
+  const mustBuy = isAdmin
+    ? reorderRows(data).filter((r) => r.status === "Out" || r.status === "Short for stores").length
+    : 0;
   const groups: { title?: string; items: NavItem[] }[] =
     role === "store"
       ? [
@@ -428,6 +486,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
                 title: "Operations",
                 items: [
                   { label: "Stores & dispatch", href: `${base}/stores`, icon: Truck, badge: openTransfers },
+                  { label: "Buy stock", href: `${base}/reorder`, icon: ShoppingCart, badge: mustBuy },
                   { label: "Point of Sale", href: `${base}/pos`, icon: Store },
                   {
                     label: "Approvals",
