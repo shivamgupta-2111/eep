@@ -210,13 +210,13 @@ export default function Reports() {
         empty={!rows.length}
         head={
           <tr>
-            <th className="th">Date</th>
-            {tab === "archives" && <th className="th">Type</th>}
-            <th className="th">Section</th>
+            <th className="th">Posting Date</th>
+            {tab === "archives" && <th className="th">Transaction Type</th>}
+            <th className="th">Business Unit</th>
             <th className="th">Description</th>
-            <th className="th">Party</th>
-            <th className="th text-right">Amount</th>
-            <th className="th">Payment</th>
+            <th className="th">Counterparty</th>
+            <th className="th text-right">Net Amount</th>
+            <th className="th">Payment Mode</th>
             {isAdmin && <th className="th no-print" />}
           </tr>
         }

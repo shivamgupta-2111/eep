@@ -4,7 +4,7 @@ import type { ErpData } from "@/lib/types";
 import { saleLines, salesTrends, ymd } from "./trends";
 import { stockValues } from "@/lib/analytics";
 
-export const DEFAULT_TARGETS = { salesTarget: 1500000, marginTarget: 22, stockTurnTarget: 6 };
+export const DEFAULT_TARGETS = { salesTarget: 60000, marginTarget: 22, stockTurnTarget: 6 };
 
 export function targets(d: ErpData, now = new Date()) {
   const t = { ...DEFAULT_TARGETS, ...stripUndef(d.settings) };

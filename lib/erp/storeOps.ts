@@ -386,7 +386,7 @@ export function storeCashEntry(
   return { name };
 }
 
-const fmt = (n: number) => "₹" + round2(n).toLocaleString("en-IN");
+const fmt = (n: number) => "$" + round2(n).toLocaleString("en-CA");
 
 /** cash recorded in the store's drawer account, as of a date (default: everything so far) */
 export const cashInHand = (d: ErpData, st: Rec, asOf?: string) => {

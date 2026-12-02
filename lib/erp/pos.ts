@@ -26,6 +26,7 @@ export interface Cart {
   isReturn?: boolean;
   returnAgainst?: string;
   billScheme?: string; // the bill-slab offer behind billDiscountPct
+  member?: string; // loyalty member id
 }
 
 export interface Payment {
@@ -101,6 +102,7 @@ function toRec(cart: Cart, payments: Payment[]): Rec {
     additionalDiscountPct: cart.billDiscountPct,
     isReturn: !!cart.isReturn,
     returnAgainst: cart.returnAgainst,
+    loyaltyMember: cart.member,
     rows: cart.lines.map((l) => ({ ...l })),
     payments: payments.filter((p) => p.amount).map((p) => ({ ...p })),
   };
@@ -140,6 +142,7 @@ export function completeSale(
     additionalDiscountPct: cart.billDiscountPct,
     isReturn: !!cart.isReturn,
     returnAgainst: cart.returnAgainst ?? "",
+    loyaltyMember: cart.isReturn ? "" : (cart.member ?? ""),
     rows: rowsOf(cart, prof),
     payments: payments.filter((p) => p.amount).map((p) => ({ ...p })),
   };
@@ -179,6 +182,7 @@ export function holdCart(d: ErpData, u: User, shift: Rec, cart: Cart, note: stri
     openingEntry: shift.name,
     cashier: u.name,
     additionalDiscountPct: cart.billDiscountPct,
+    loyaltyMember: cart.member ?? "",
     rows: rowsOf(cart, prof),
     payments: [],
     remarks: note,
@@ -202,6 +206,7 @@ export function cartFromHeld(r: Rec): Cart {
     customer: r.customer,
     billDiscountPct: r.additionalDiscountPct ?? 0,
     holdId: r.id,
+    member: r.loyaltyMember || undefined,
     lines: (r.rows ?? []).map((x) => ({
       itemCode: x.itemCode,
       itemName: x.itemName,

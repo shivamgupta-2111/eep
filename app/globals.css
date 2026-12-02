@@ -6,11 +6,13 @@
   color-scheme: light;
 }
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
-  /* a very soft wash of colour behind the white cards, so the page isn't flat grey */
+  @apply text-slate-900 antialiased;
+  /* soft theme: a warm lavender-white page with faint pink, mint and peach light */
+  background-color: #fbf9ff;
   background-image:
-    radial-gradient(1100px 500px at 100% -10%, rgba(42, 120, 214, 0.07), transparent 60%),
-    radial-gradient(900px 420px at -10% 110%, rgba(27, 175, 122, 0.05), transparent 60%);
+    radial-gradient(1100px 520px at 100% -10%, rgba(244, 154, 193, 0.12), transparent 60%),
+    radial-gradient(900px 520px at -10% 30%, rgba(155, 140, 245, 0.1), transparent 60%),
+    radial-gradient(900px 600px at 60% 115%, rgba(79, 209, 197, 0.1), transparent 60%);
   background-attachment: fixed;
 }
 
@@ -29,9 +31,9 @@ body {
   .btn {
     @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:opacity-50;
   }
-  /* navy → blue gradient, the one "do it" colour across the app */
+  /* soft lavender gradient, the one "do it" colour across the app */
   .btn-primary {
-    @apply btn bg-gradient-to-b from-[#1d4ed8] to-[#1e3a8a] text-white shadow-sm shadow-blue-900/30 hover:from-[#2563eb] hover:to-[#1e40af] active:translate-y-px;
+    @apply btn bg-gradient-to-b from-[#a596f8] to-[#7464e6] text-white shadow-sm shadow-violet-400/40 hover:from-[#b2a5fa] hover:to-[#8273ec] active:translate-y-px;
   }
   .btn-ghost {
     @apply btn bg-slate-900/[0.04] text-slate-700 hover:bg-slate-900/[0.08];
@@ -40,7 +42,7 @@ body {
     @apply btn bg-red-600 text-white hover:bg-red-700;
   }
   .input {
-    @apply w-full rounded-lg border border-transparent bg-slate-900/[0.04] px-3 py-2 text-sm outline-none transition placeholder:text-slate-400 hover:bg-slate-900/[0.06] focus:border-blue-400 focus:bg-white focus:ring-4 focus:ring-blue-100;
+    @apply w-full rounded-lg border border-transparent bg-slate-900/[0.04] px-3 py-2 text-sm outline-none transition placeholder:text-slate-400 hover:bg-slate-900/[0.06] focus:border-violet-300 focus:bg-white focus:ring-4 focus:ring-violet-100;
   }
   .label {
     @apply mb-1 block text-xs font-medium text-slate-600;
@@ -361,11 +363,11 @@ body {
 /* dashboard background: soft blue → violet → mint, with glowing corners */
 .dash-bg {
   background:
-    radial-gradient(900px 520px at 85% -5%, rgba(99, 102, 241, 0.34), transparent 60%),
-    radial-gradient(800px 480px at 5% 15%, rgba(56, 189, 248, 0.32), transparent 60%),
-    radial-gradient(900px 560px at 70% 105%, rgba(52, 211, 153, 0.28), transparent 60%),
-    radial-gradient(700px 420px at 0% 100%, rgba(244, 114, 182, 0.14), transparent 60%),
-    linear-gradient(135deg, #eef4ff 0%, #f3efff 45%, #ecfbf5 100%);
+    radial-gradient(900px 520px at 85% -5%, rgba(196, 167, 240, 0.4), transparent 60%),
+    radial-gradient(800px 480px at 5% 15%, rgba(244, 154, 193, 0.28), transparent 60%),
+    radial-gradient(900px 560px at 70% 105%, rgba(79, 209, 197, 0.26), transparent 60%),
+    radial-gradient(700px 420px at 20% 90%, rgba(249, 179, 132, 0.18), transparent 60%),
+    #fbf9ff;
 }
 
 /* gauges */
@@ -389,7 +391,8 @@ body {
 
 /* ---- data grids: sticky headers, mono numbers, density ---- */
 .grid-scroll {
-  max-height: calc(100vh - 210px);
+  /* tables grow with the page: no scroller inside the page (the full view shows everything) */
+  max-height: none;
 }
 .grid-head th {
   position: sticky;
@@ -582,4 +585,255 @@ html.dark {
 .dark .flyout-panel .bg-slate-50,
 .dark .flyout-panel .bg-slate-100 {
   background-color: rgba(226, 232, 240, 0.06);
+}
+
+/* ---------- data tables: soft pink / lavender / turquoise ---------- */
+.grid-head th,
+.pin-first thead th {
+  background: linear-gradient(180deg, #fcf9ff 0%, #f6f0ff 100%);
+  color: #7c6aa6;
+}
+.grid-head {
+  box-shadow: inset 0 -2px 0 #ede4ff;
+}
+.grid-head th:first-child {
+  box-shadow: inset 3px 0 0 #f9a8d4;
+}
+.flat-table tbody tr:nth-child(even),
+.pin-first tbody tr:nth-child(even) {
+  background-color: #fdfbff;
+}
+.flat-table tbody tr,
+.pin-first tbody tr {
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+.flat-table tbody tr:hover,
+.pin-first tbody tr:hover {
+  background-color: #fdf2fa;
+  box-shadow: inset 3px 0 0 #c4b5fd;
+}
+/* key columns only: hide the middle columns, keep the last (usually the status) */
+.tbl-basic[data-keep="2"] :is(th, td):nth-child(n + 3):not(:last-child),
+.tbl-basic[data-keep="3"] :is(th, td):nth-child(n + 4):not(:last-child),
+.tbl-basic[data-keep="4"] :is(th, td):nth-child(n + 5):not(:last-child),
+.tbl-basic[data-keep="5"] :is(th, td):nth-child(n + 6):not(:last-child),
+.tbl-basic[data-keep="6"] :is(th, td):nth-child(n + 7):not(:last-child),
+.tbl-basic[data-keep="7"] :is(th, td):nth-child(n + 8):not(:last-child) {
+  display: none;
+}
+.table-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #fdf2f8 0%, #f5f3ff 50%, #f0fdfa 100%);
+  font-size: 12px;
+  color: #6b5b8f;
+}
+.table-foot-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #fff;
+  color: #6d28d9;
+  font-weight: 600;
+  box-shadow: 0 0 0 1px #ddd6fe, 0 1px 2px rgba(109, 40, 217, 0.08);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.table-foot-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 1px #c4b5fd, 0 4px 12px rgba(109, 40, 217, 0.15);
+}
+/* the full view: the table uses the whole window */
+.grid-full {
+  max-height: calc(100vh - 140px);
+}
+.full-view {
+  background: linear-gradient(180deg, #fdfaff 0%, #f8fafc 240px);
+}
+@media print {
+  .tbl-basic :is(th, td) {
+    display: table-cell !important;
+  }
+}
+
+.dark .grid-head th,
+.dark .pin-first thead th {
+  background: linear-gradient(180deg, #1a1633 0%, #17132e 100%);
+  color: #b9a7e8;
+}
+.dark .grid-head {
+  box-shadow: inset 0 -2px 0 rgba(167, 139, 250, 0.25);
+}
+.dark .flat-table tbody tr:nth-child(even),
+.dark .pin-first tbody tr:nth-child(even) {
+  background-color: rgba(167, 139, 250, 0.04);
+}
+.dark .flat-table tbody tr:hover,
+.dark .pin-first tbody tr:hover {
+  background-color: rgba(244, 114, 182, 0.08);
+}
+.dark .table-foot {
+  background: linear-gradient(90deg, rgba(244, 114, 182, 0.1), rgba(167, 139, 250, 0.1), rgba(45, 212, 191, 0.1));
+  color: #c4b5fd;
+}
+.dark .table-foot-btn {
+  background: #17132e;
+  color: #c4b5fd;
+  box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.35);
+}
+.dark .full-view {
+  background: #0b1424;
+}
+
+
+/* ---------- soft theme: the sidebar in light mode (dark mode keeps the plum sidebar) ---------- */
+html:not(.dark) .soft-side {
+  background: linear-gradient(180deg, #f4f0ff 0%, #fbf3fa 55%, #f0fbf8 100%) !important;
+  color: #3b3561;
+  box-shadow: inset -1px 0 0 #ebe4fb;
+}
+html:not(.dark) .soft-side .text-white:not([class*="bg-red"]) {
+  color: #2f2952;
+}
+html:not(.dark) .soft-side .text-slate-300 {
+  color: #4f4878;
+}
+html:not(.dark) .soft-side .text-slate-400 {
+  color: #8079ab;
+}
+html:not(.dark) .soft-side .text-slate-500 {
+  color: #a69bd6;
+}
+html:not(.dark) .soft-side .hover\:text-white:hover {
+  color: #2f2952;
+}
+html:not(.dark) .soft-side .hover\:bg-white\/5:hover,
+html:not(.dark) .soft-side .hover\:bg-white\/10:hover {
+  background-color: rgba(149, 133, 242, 0.1);
+}
+html:not(.dark) .soft-side .from-white\/15 {
+  background: #fff;
+  color: #5b4bd6 !important;
+  box-shadow:
+    0 1px 2px rgba(91, 75, 214, 0.08),
+    0 8px 20px -10px rgba(149, 133, 242, 0.55);
+}
+html:not(.dark) .soft-side .bg-white\/15 {
+  background-color: #ede8ff;
+  color: #6d5ce7;
+}
+html:not(.dark) .soft-side .border-white\/10 {
+  border-color: #ebe4fb;
+}
+html:not(.dark) .soft-side .bg-red-600,
+html:not(.dark) .soft-side .bg-red-500 {
+  background-color: #ec6fa5;
+}
+html:not(.dark) .soft-side .ring-ink-900 {
+  --tw-ring-color: #f4f0ff;
+}
+html:not(.dark) .soft-side .sidebar-scroll {
+  scrollbar-color: #d9cffb transparent;
+}
+.soft-logo {
+  background: linear-gradient(135deg, #b4a5fa 0%, #f49ac1 55%, #7fdccf 100%);
+  box-shadow: 0 8px 18px -8px rgba(149, 133, 242, 0.7);
+}
+/* the "to pay" panel and other always-dark boxes: soft plum gradient */
+.on-dark.bg-ink-900:not(aside) {
+  background: linear-gradient(135deg, #4b427a 0%, #6a5a9e 60%, #8a6aa6 100%);
+}
+html:not(.dark) .soft-side .soft-logo {
+  color: #fff;
+}
+
+/* ---------- scrollbars: none on tab strips, slim and soft everywhere else ---------- */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.fade-left {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 40px);
+  mask-image: linear-gradient(90deg, transparent 0, #000 40px);
+}
+.fade-right {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent 100%);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent 100%);
+}
+.fade-left.fade-right {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%);
+}
+.strip-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  height: 26px;
+  width: 26px;
+  border-radius: 999px;
+  background: #fff;
+  color: #6d5ce7;
+  box-shadow:
+    0 0 0 1px #e6defb,
+    0 4px 10px -4px rgba(109, 92, 231, 0.35);
+  transition: transform 0.15s ease;
+}
+.strip-arrow:hover {
+  transform: translateY(-50%) scale(1.08);
+}
+.dark .strip-arrow {
+  background: #1a1633;
+  color: #c4b5fd;
+  box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.3);
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #ddd3fb transparent;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #ddd3fb;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #c4b5fd;
+  background-clip: padding-box;
+  border: 2px solid transparent;
+}
+.dark * {
+  scrollbar-color: rgba(167, 139, 250, 0.3) transparent;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(167, 139, 250, 0.3);
+  background-clip: padding-box;
+}
+
+/* keyboard focus: a soft lavender ring instead of the browser's black outline; none for mouse clicks */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+a:focus-visible,
+button:focus-visible,
+[role="tab"]:focus-visible {
+  outline: 2px solid #c4b5fd;
+  outline-offset: 2px;
 }

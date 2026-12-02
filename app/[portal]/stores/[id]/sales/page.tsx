@@ -196,9 +196,9 @@ export default function StoreSales() {
           <table className="rtable min-w-full text-sm">
             <thead>
               <tr>
-                <th className="th">Item</th>
-                <th className="th text-right">Sold</th>
-                <th className="th text-right">Takings</th>
+                <th className="th">SKU / Item</th>
+                <th className="th text-right">Units Sold</th>
+                <th className="th text-right">Gross Collections</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -238,12 +238,12 @@ export default function StoreSales() {
           <table className="rtable min-w-full text-sm">
             <thead>
               <tr>
-                <th className="th">Bill</th>
-                <th className="th">When</th>
+                <th className="th">Invoice No.</th>
+                <th className="th">Timestamp</th>
                 <th className="th">Cashier</th>
                 <th className="th">Customer</th>
-                <th className="th">Paid by</th>
-                <th className="th text-right">Total</th>
+                <th className="th">Payment Method</th>
+                <th className="th text-right">Grand Total</th>
                 <th className="th">Status</th>
               </tr>
             </thead>
@@ -284,10 +284,10 @@ export default function StoreSales() {
               <tr>
                 <th className="th">Shift</th>
                 <th className="th">Cashier</th>
-                <th className="th">Opened</th>
-                <th className="th">Closed</th>
-                <th className="th text-right">Takings</th>
-                <th className="th text-right">Drawer difference</th>
+                <th className="th">Opened At</th>
+                <th className="th">Closed At</th>
+                <th className="th text-right">Gross Collections</th>
+                <th className="th text-right">Cash Variance</th>
                 <th className="th" />
               </tr>
             </thead>

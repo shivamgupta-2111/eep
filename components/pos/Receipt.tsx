@@ -1,11 +1,12 @@
 "use client";
 
+import { pointsLabel } from "@/lib/erp/loyalty";
 import type { ErpData } from "@/lib/types";
 import type { Rec } from "@/lib/erp/types";
 import { getRec } from "@/lib/erp/ledger";
 
 export const rs = (n: number) =>
-  "₹" + (Number(n) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  "$" + (Number(n) || 0).toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** prints only the receipt (or Z report) block, sized for an 80mm printer */
 export function printReceipt() {
@@ -30,6 +31,7 @@ export default function Receipt({ d, bill }: { d: ErpData; bill: Rec }) {
   const prof = getRec(d, "pos-profile", bill.posProfile);
   const sign = bill.isReturn ? -1 : 1;
   const when = new Date(`${bill.postingDate}T${bill.postingTime || "00:00"}`);
+  const P = pointsLabel(d);
   return (
     <div
       id="pos-receipt"
@@ -41,7 +43,7 @@ export default function Receipt({ d, bill }: { d: ErpData; bill: Rec }) {
         <p className="mt-1 font-semibold">{bill.isReturn ? "CREDIT NOTE / RETURN" : "TAX INVOICE"}</p>
       </div>
       <div className="my-2 border-t border-dashed border-slate-400" />
-      <Line l={`Bill: ${bill.name}`} r={when.toLocaleDateString("en-IN")} />
+      <Line l={`Bill: ${bill.name}`} r={when.toLocaleDateString("en-CA")} />
       <Line l={`Cashier: ${bill.cashier}`} r={bill.postingTime} />
       <p>Customer: {bill.customer}</p>
       {bill.isReturn && <p>Against: {bill.returnAgainst}</p>}
@@ -75,10 +77,28 @@ export default function Receipt({ d, bill }: { d: ErpData; bill: Rec }) {
       </div>
       <div className="my-1 border-t border-slate-400" />
       {(bill.payments ?? []).map((p: Rec, i: number) => (
-        <Line key={i} l={`${p.mode}${p.reference ? ` (${p.reference})` : ""}`} r={rs(p.amount)} />
+        <Line
+          key={i}
+          l={`${p.mode === "Points" ? P : p.mode}${p.reference ? ` (${p.reference})` : ""}`}
+          r={rs(p.amount)}
+        />
       ))}
       {bill.changeAmount > 0 && <Line l="Change" r={rs(bill.changeAmount)} />}
       {bill.outstandingAmount > 0 && <Line l="On account" r={rs(bill.outstandingAmount)} bold />}
+      {bill.loyaltyMember && (
+        <>
+          <div className="my-2 border-t border-dashed border-slate-400" />
+          <Line l={`Rewards: ${bill.loyaltyMemberName ?? "Member"}`} r="" />
+          {!!bill.pointsRedeemed && <Line l={`${P} used`} r={`-${bill.pointsRedeemed}`} />}
+          <Line
+            l={bill.isReturn ? `${P} taken back` : `${P} earned`}
+            r={`${bill.pointsEarned > 0 ? "+" : ""}${bill.pointsEarned ?? 0}`}
+          />
+          {bill.pointsBalance !== undefined && (
+            <Line l={`${P} balance`} r={String(bill.pointsBalance)} bold />
+          )}
+        </>
+      )}
       <div className="my-2 border-t border-dashed border-slate-400" />
       <p className="text-center text-[11px] text-slate-600">Prices include GST. Thank you, visit again!</p>
     </div>

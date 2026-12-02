@@ -1,18 +1,23 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Banknote, CreditCard, Smartphone, Wallet } from "lucide-react";
+import { Banknote, CreditCard, Gift, Smartphone, Wallet } from "lucide-react";
 import type { Rec } from "@/lib/erp/types";
 import type { Payment } from "@/lib/erp/pos";
 import { Modal } from "@/components/ui";
 import { rs } from "./Receipt";
 
-const ICON: Record<string, React.ElementType> = { Cash: Banknote, UPI: Smartphone, Card: CreditCard };
+const ICON: Record<string, React.ElementType> = {
+  Cash: Banknote,
+  UPI: Smartphone,
+  Card: CreditCard,
+  Points: Gift,
+};
 
 /** notes a customer is likely to hand over */
 function quickCash(total: number) {
   const out = new Set<number>([total]);
-  for (const step of [10, 50, 100, 500, 2000]) {
+  for (const step of [5, 10, 20, 50, 100]) {
     const v = Math.ceil(total / step) * step;
     if (v > total) out.add(v);
   }
@@ -28,6 +33,7 @@ export default function PayModal({
   allowCredit,
   onPay,
   error,
+  points,
 }: {
   open: boolean;
   onClose: () => void;
@@ -37,7 +43,20 @@ export default function PayModal({
   allowCredit: boolean;
   onPay: (p: Payment[]) => void;
   error: string | null;
+  /** the loyalty member's points that can go towards this bill */
+  points?: {
+    points: number;
+    value: number;
+    balance: number;
+    reason: string;
+    pointValue: number;
+    name: string;
+  };
 }) {
+  const baseModes = modes;
+  modes = points
+    ? [...baseModes, { id: "points", name: "Points", mode: "Points", account: "loyalty-rewards" } as Rec]
+    : baseModes;
   const def = modes.find((m) => m.isDefault)?.mode ?? modes[0]?.mode ?? "Cash";
   const [amt, setAmt] = useState<Record<string, string>>({});
   const [ref, setRef] = useState<Record<string, string>>({});
@@ -59,12 +78,16 @@ export default function PayModal({
   const change = Math.min(over, cash);
   const due = Math.max(0, Math.round((total - paid) * 100) / 100);
   const badOver = over - change > 0.001;
-  const ok = !badOver && (due === 0 || (allowCredit && !isReturn));
+  const ptsAmt = Number(amt.Points) || 0;
+  const badPoints = !!points && ptsAmt > points.value + 0.001;
+  const ok = !badOver && !badPoints && (due === 0 || (allowCredit && !isReturn));
 
   const setMode = (m: string, v: string) => setAmt((a) => ({ ...a, [m]: v }));
   const rest = (m: string) => {
     const others = Object.entries(amt).reduce((s, [k, v]) => (k === m ? s : s + (Number(v) || 0)), 0);
-    setMode(m, String(Math.max(0, Math.round((total - others) * 100) / 100)));
+    let v = Math.max(0, Math.round((total - others) * 100) / 100);
+    if (m === "Points" && points) v = Math.min(v, points.value);
+    setMode(m, String(v));
     setActive(m);
   };
 
@@ -76,7 +99,10 @@ export default function PayModal({
           mode: m.mode,
           account: m.account,
           amount: Number(amt[m.mode]) || 0,
-          reference: ref[m.mode] || undefined,
+          reference:
+            m.mode === "Points" && points
+              ? `${Math.ceil(Math.round(((Number(amt.Points) || 0) / points.pointValue) * 100) / 100 - 1e-9)} pts`
+              : ref[m.mode] || undefined,
         }))
         .filter((p) => p.amount > 0),
     );
@@ -111,7 +137,8 @@ export default function PayModal({
               >
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="flex w-24 items-center gap-2 font-medium">
-                    <Icon size={18} className="text-slate-500" /> {m.mode}
+                    <Icon size={18} className="text-slate-500" />{" "}
+                    {m.mode === "Points" && points ? points.name : m.mode}
                   </span>
                   <input
                     ref={i === modes.findIndex((x) => x.mode === def) ? first : undefined}
@@ -119,6 +146,7 @@ export default function PayModal({
                     className="input min-w-0 flex-1 text-right text-lg tabular-nums"
                     inputMode="decimal"
                     value={amt[m.mode] ?? ""}
+                    disabled={m.mode === "Points" && !!points && points.value <= 0}
                     placeholder="0"
                     onFocus={() => setActive(m.mode)}
                     onChange={(e) => setMode(m.mode, e.target.value)}
@@ -131,6 +159,18 @@ export default function PayModal({
                     {due > 0 || !(Number(amt[m.mode]) > 0) ? "Rest here" : "Exact"}
                   </button>
                 </div>
+                {m.mode === "Points" && points && (
+                  <p
+                    className={`mt-2 text-xs ${badPoints || points.reason ? "text-rose-600" : "text-slate-500"}`}
+                  >
+                    {points.reason
+                      ? points.reason
+                      : `Up to ${rs(points.value)} (${points.points.toLocaleString("en-CA")}) · balance ${points.balance.toLocaleString("en-CA")} ${points.name}`}
+                    {ptsAmt > 0 &&
+                      !badPoints &&
+                      ` · uses ${Math.ceil(Math.round((ptsAmt / points.pointValue) * 100) / 100 - 1e-9).toLocaleString("en-CA")}`}
+                  </p>
+                )}
                 {on && m.mode === "Cash" && !isReturn && (
                   <div className="mt-2 flex flex-wrap gap-2">
                     {quickCash(total).map((v) => (
@@ -143,12 +183,12 @@ export default function PayModal({
                           setMode("Cash", String(Math.max(0, v - others)));
                         }}
                       >
-                        ₹{v.toLocaleString("en-IN")}
+                        ${v.toLocaleString("en-CA")}
                       </button>
                     ))}
                   </div>
                 )}
-                {on && m.mode !== "Cash" && (Number(amt[m.mode]) || 0) > 0 && (
+                {on && m.mode !== "Cash" && m.mode !== "Points" && (Number(amt[m.mode]) || 0) > 0 && (
                   <input
                     className="input mt-2"
                     placeholder={

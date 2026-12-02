@@ -29,7 +29,7 @@ export function useCountUp(target: number, ms = 900) {
 
 /**
  * Counts up the number inside a piece of text and keeps everything around it,
- * so "₹2.33 L", "414", "18.9%" or "36 h" all animate without changing how they look.
+ * so "$2.33M", "414", "18.9%" or "36 h" all animate without changing how they look.
  */
 export function CountUpText({ text }: { text: string }) {
   const m = text.match(/-?[\d,]*\.?\d+/);
@@ -40,7 +40,7 @@ export function CountUpText({ text }: { text: string }) {
   const decimals = raw.includes(".") ? raw.split(".")[1].length : 0;
   const grouped = raw.includes(",");
   const shown = grouped
-    ? v.toLocaleString("en-IN", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+    ? v.toLocaleString("en-CA", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
     : v.toFixed(decimals);
   return (
     <>

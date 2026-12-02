@@ -134,11 +134,11 @@ export default function Accounts() {
         empty={!rows.length}
         head={
           <tr>
-            <th className="th">Date</th>
-            <th className="th">Type</th>
-            <th className="th">Section</th>
+            <th className="th">Posting Date</th>
+            <th className="th">Transaction Type</th>
+            <th className="th">Business Unit</th>
             <th className="th">Description</th>
-            <th className="th">Party</th>
+            <th className="th">Counterparty</th>
             <th className="th text-right">Debit</th>
             <th className="th text-right">Credit</th>
             <th className="th">Status</th>
@@ -247,7 +247,7 @@ function EntryForm({ onSave }: { onSave: (t: Transaction) => void }) {
       <Field label="Party">
         <input className="input" value={f.party} onChange={(e) => setF({ ...f, party: e.target.value })} />
       </Field>
-      <Field label="Amount (₹)">
+      <Field label="Amount ($)">
         <input
           className="input"
           type="number"

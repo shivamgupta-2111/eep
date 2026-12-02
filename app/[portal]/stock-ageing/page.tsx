@@ -91,16 +91,16 @@ export default function StockAgeingPage() {
               onChange={(e) => setQ(e.target.value)}
             />
           </div>
-          <div className="mt-4 max-h-[560px] overflow-y-auto">
+          <div className="mt-4 overflow-x-auto">
             <Table
               empty={!list.length}
               head={
                 <tr>
-                  <th className="th">Item</th>
-                  <th className="th text-right">On hand</th>
-                  <th className="th text-right">Value</th>
-                  <th className="th">Age</th>
-                  <th className="th">Last sold</th>
+                  <th className="th">SKU / Item</th>
+                  <th className="th text-right">On-hand Qty</th>
+                  <th className="th text-right">Value ($)</th>
+                  <th className="th">Ageing</th>
+                  <th className="th">Last Sale Date</th>
                   <th className="th">Status</th>
                 </tr>
               }

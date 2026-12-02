@@ -5,7 +5,7 @@ import { CheckCircle2, Clock, Minus, Plus, Search, XCircle } from "lucide-react"
 import { useStore } from "@/lib/store";
 import type { ErpAction, ErpData, Section } from "@/lib/types";
 import { Badge } from "@/components/ui";
-import { SECTION_META, daysUntil, fmtDate, totalQty } from "@/lib/utils";
+import { SECTION_META, daysUntil, fmtDate, totalQty, fmtMoney } from "@/lib/utils";
 
 export type ItemRef = { kind: "grocery" | "bright"; id: string };
 
@@ -153,7 +153,7 @@ export function ItemCard({ info }: { info: ItemInfo }) {
         ) : (
           <Stat k="In stock" v={info.stock} />
         )}
-        <Stat k="Price" v={`₹${info.price}`} />
+        <Stat k="Price" v={fmtMoney(info.price)} />
         {d !== null && info.shelf === undefined && <Stat k="Expiry" v={fmtDate(info.expiry!)} />}
       </dl>
       {d !== null && (
@@ -307,7 +307,7 @@ export function StockActionForm({
         </div>
         {max !== undefined && <p className="mt-1 text-xs text-slate-500">Available: {max}</p>}
         {mode === "sale" && (
-          <p className="mt-1 text-xs text-slate-500">Amount: ₹{(qty * info.price).toLocaleString("en-IN")}</p>
+          <p className="mt-1 text-xs text-slate-500">Amount: ${(qty * info.price).toLocaleString("en-CA")}</p>
         )}
       </div>
 

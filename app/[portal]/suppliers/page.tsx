@@ -118,13 +118,13 @@ export default function Suppliers() {
         empty={!rows.length}
         head={
           <tr>
-            <th className="th">Supplier</th>
-            <th className="th">Contact</th>
-            <th className="th">Supplies</th>
-            <th className="th">Rating</th>
-            <th className="th text-right">On time</th>
+            <th className="th">Vendor</th>
+            <th className="th">Contact Person</th>
+            <th className="th">Supply Categories</th>
+            <th className="th">Vendor Rating</th>
+            <th className="th text-right">On-time Delivery</th>
             <th className="th text-right">Open POs</th>
-            <th className="th text-right">Owed</th>
+            <th className="th text-right">Outstanding</th>
           </tr>
         }
       >

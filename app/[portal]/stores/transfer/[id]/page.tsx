@@ -212,20 +212,20 @@ export default function TransferPage() {
           <table className="rtable min-w-full text-sm">
             <thead>
               <tr>
-                <th className="th">Item</th>
-                <th className="th">From</th>
-                <th className="th text-right">Asked</th>
+                <th className="th">SKU / Item</th>
+                <th className="th">Source</th>
+                <th className="th text-right">Requested</th>
                 {reached("approvedQty") && <th className="th text-right">Approved</th>}
                 {reached("pickedQty") && <th className="th text-right">Sent</th>}
                 {reached("receivedQty") && <th className="th text-right">Received</th>}
-                {reached("receivedQty") && <th className="th text-right">Damaged / short</th>}
-                {(mode === "approve" || mode === "pack") && <th className="th text-right">In warehouse</th>}
+                {reached("receivedQty") && <th className="th text-right">Damaged / Short</th>}
+                {(mode === "approve" || mode === "pack") && <th className="th text-right">Warehouse Stock</th>}
                 {inputCol && (
                   <th className="th no-print">
                     {mode === "approve" ? "Approve" : mode === "pack" ? "Picked" : "Arrived"}
                   </th>
                 )}
-                {mode === "receive" && <th className="th no-print">Of those, damaged</th>}
+                {mode === "receive" && <th className="th no-print">Damaged Qty</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -380,7 +380,7 @@ export default function TransferPage() {
               ) : (
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
-                    className="btn bg-emerald-600 text-white hover:bg-emerald-700"
+                    className="btn bg-emerald-500 text-white hover:bg-emerald-600"
                     onClick={() =>
                       act(
                         (d) =>
@@ -534,7 +534,7 @@ export default function TransferPage() {
                 </p>
               )}
               <button
-                className="btn mt-4 bg-emerald-600 text-white hover:bg-emerald-700"
+                className="btn mt-4 bg-emerald-500 text-white hover:bg-emerald-600"
                 disabled={receiveProblems.length > 0}
                 onClick={() =>
                   act(

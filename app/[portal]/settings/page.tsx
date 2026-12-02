@@ -65,7 +65,7 @@ export default function SettingsPage() {
         <div className="grid gap-4 sm:grid-cols-3">
           {(
             [
-              ["salesTarget", "Sales target per month (₹)", 1500000],
+              ["salesTarget", "Sales target per month ($)", 60000],
               ["marginTarget", "Gross margin target (%)", 22],
               ["stockTurnTarget", "Stock turns a year (×)", 6],
             ] as const

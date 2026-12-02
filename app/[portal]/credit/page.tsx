@@ -5,7 +5,6 @@ import Link from "next/link";
 import { MessageCircle } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { creditRows, reminderLink, type CreditRow } from "@/lib/erp/credit";
-import { DonutChart } from "@/components/charts";
 import { Badge, Card, NoAccess, PageHeader, StatCard, TabButtons, Table } from "@/components/ui";
 import { fmtDate, fmtMoney } from "@/lib/utils";
 
@@ -76,8 +75,8 @@ export default function CreditPage() {
         />
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+      <div className="grid gap-8">
+        <div>
           <TabButtons
             tabs={[
               { id: "due", label: "With dues", count: due.length },
@@ -98,9 +97,9 @@ export default function CreditPage() {
               head={
                 <tr>
                   <th className="th">Customer</th>
-                  <th className="th text-right">Due</th>
-                  <th className="th">Limit used</th>
-                  <th className="th text-right">Overdue</th>
+                  <th className="th text-right">Due Date</th>
+                  <th className="th">Credit Utilisation</th>
+                  <th className="th text-right">Overdue Amount</th>
                   <th className="th">Status</th>
                   <th className="th" />
                 </tr>
@@ -119,18 +118,6 @@ export default function CreditPage() {
             </Table>
           </div>
         </div>
-        <Card title="How old the dues are" subtitle="Days past the payment terms">
-          <DonutChart
-            money
-            centerLabel="Owed"
-            data={[
-              { label: "Not yet due", value: age(0, 0), color: "#10b981" },
-              { label: "1–30 days late", value: age(1, 30), color: "#e8a317" },
-              { label: "31–60 days late", value: age(31, 60), color: "#eb6834" },
-              { label: "60+ days late", value: age(61, 1e6), color: "#e0457b" },
-            ]}
-          />
-        </Card>
       </div>
     </div>
   );
@@ -194,7 +181,7 @@ function Rows({
               href={reminderLink(r, firm)}
               target="_blank"
               rel="noreferrer"
-              className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
+              className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500 text-white hover:bg-emerald-600"
               title="Send a payment reminder on WhatsApp"
               aria-label={`WhatsApp reminder to ${r.name}`}
             >
@@ -226,7 +213,7 @@ function Rows({
             )}
             <Link
               href={`${base}/app/customer/${r.customer.id}`}
-              className="mt-2 inline-block text-sm font-medium text-blue-700 hover:underline"
+              className="mt-2 inline-block text-sm font-medium text-violet-700 hover:underline"
             >
               Open customer (limit and terms) →
             </Link>

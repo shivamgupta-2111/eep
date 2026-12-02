@@ -30,7 +30,7 @@ function stockContext(d: ErpData, r: ApprovalRequest): string | null {
     const bal =
       d.imports.filter((i) => i.product === p).reduce((s, i) => s + i.quantity, 0) -
       d.exports.filter((e) => e.product === p).reduce((s, e) => s + e.quantity, 0);
-    return `${p} in stock: ${bal.toLocaleString("en-IN")} kg → ${(bal - a.shipment.quantity).toLocaleString("en-IN")} kg after`;
+    return `${p} in stock: ${bal.toLocaleString("en-CA")} kg → ${(bal - a.shipment.quantity).toLocaleString("en-CA")} kg after`;
   }
   return null;
 }
@@ -145,7 +145,7 @@ export default function Approvals() {
                       <X size={16} /> Reject
                     </button>
                     <button
-                      className="btn bg-emerald-600 text-white hover:bg-emerald-700"
+                      className="btn bg-emerald-500 text-white hover:bg-emerald-600"
                       onClick={() => act(r.id, true)}
                     >
                       <Check size={16} /> Approve
@@ -161,13 +161,13 @@ export default function Approvals() {
           empty={!history.length}
           head={
             <tr>
-              <th className="th">Requested</th>
-              <th className="th">By</th>
-              <th className="th">Type</th>
+              <th className="th">Requested On</th>
+              <th className="th">Performed By</th>
+              <th className="th">Transaction Type</th>
               <th className="th">Details</th>
-              <th className="th text-right">Value</th>
-              <th className="th">Decision</th>
-              <th className="th">Note</th>
+              <th className="th text-right">Value ($)</th>
+              <th className="th">Approval Status</th>
+              <th className="th">Remarks</th>
             </tr>
           }
         >

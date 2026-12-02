@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
+import { openFullView, readFullViewState, useFullView } from "@/components/FullView";
 import {
   AlertTriangle,
   CheckCircle2,
+  Maximize2,
   PackageCheck,
   PackageX,
   Search,
@@ -68,10 +70,17 @@ function Reorder() {
           if (l.receivedQty > 0 && (m.get(l.refId) ?? "") < p.receivedOn) m.set(l.refId, p.receivedOn);
     return m;
   }, [data]);
-  const [tab, setTab] = useState<Tab>(focus.length ? "all" : "buy");
-  const [section, setSection] = useState("");
-  const [q, setQ] = useState("");
+  // the full report (new tab) opens with the same filters and ticks
+  const full = useFullView();
+  const carried = useMemo(
+    () => readFullViewState<{ tab: Tab; section: string; q: string; picks: Record<string, Pick> }>(),
+    [],
+  );
+  const [tab, setTab] = useState<Tab>(carried.tab ?? (focus.length ? "all" : "buy"));
+  const [section, setSection] = useState(carried.section ?? "");
+  const [q, setQ] = useState(carried.q ?? "");
   const [picks, setPicks] = useState<Record<string, Pick>>(() => {
+    if (carried.picks) return carried.picks;
     const out: Record<string, Pick> = {};
     for (const r of rows) {
       const on = focus.length
@@ -239,17 +248,17 @@ function Reorder() {
           <table className="rtable stack min-w-full text-sm">
             <thead>
               <tr>
-                <th className="th w-8">Buy</th>
-                <th className="th">Item</th>
-                <th className="th text-right">In warehouse</th>
-                <th className="th text-right">Stores / on order</th>
+                <th className="th w-8">Order Qty</th>
+                <th className="th">SKU / Item</th>
+                <th className="th text-right">Warehouse Stock</th>
+                <th className="th text-right">Stores / On Order</th>
                 <th className="th">Quantity</th>
-                <th className="th">Supplier</th>
-                <th className="th">Price</th>
+                <th className="th">Vendor</th>
+                <th className="th">Unit Price</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {shown.map((r) => {
+              {(full ? shown : shown.slice(0, 7)).map((r) => {
                 const p = pick(r.code);
                 const sups = data.suppliers.filter((s) => s.sections.includes(r.section));
                 return (
@@ -352,6 +361,18 @@ function Reorder() {
             </tbody>
           </table>
         </div>
+        {!full && shown.length > 7 && (
+          <div className="table-foot no-print mx-3">
+            <span>Showing 7 of {shown.length} items · ticked items further down are still included</span>
+            <button
+              type="button"
+              className="table-foot-btn"
+              onClick={() => openFullView({ tab, section, q, picks })}
+            >
+              <Maximize2 size={14} /> Open full report
+            </button>
+          </div>
+        )}
         <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
           Suggested quantity = enough to get back to twice the reorder level, plus what stores have asked for,
           minus what&apos;s already on order. Price = what you paid this supplier last time.

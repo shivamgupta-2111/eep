@@ -36,6 +36,8 @@ import {
   Warehouse,
   Wheat,
   X,
+  Printer,
+  Gift,
   TrendingUp,
   Sun,
   Moon,
@@ -53,6 +55,8 @@ import { todoItems } from "@/lib/erp/todo";
 import { EXECUTIVE_LINKS, MODULES, visibleGroups, type ModGroup } from "@/lib/erp/modules";
 import { useStore } from "@/lib/store";
 import { modalOpen } from "@/components/ui";
+import { FullViewContext, isFullUrl } from "@/components/FullView";
+import ScrollStrip from "@/components/ScrollStrip";
 import { isOpen, storeOfUser, storeSummary, transfers } from "@/lib/erp/stores";
 import { reorderRows } from "@/lib/erp/reorder";
 import type { Role } from "@/lib/types";
@@ -60,6 +64,7 @@ import type { Section } from "@/lib/types";
 import { SECTION_META, daysUntil, fmtMoney, isLow } from "@/lib/utils";
 import { DOCTYPES } from "@/lib/erp/doctypes";
 import { creditRows } from "@/lib/erp/credit";
+import { celebrations } from "@/lib/erp/loyalty";
 import CommandPalette, { rememberVisit, type Jump } from "@/components/CommandPalette";
 
 const SECTION_ICON: Record<Section, React.ElementType> = {
@@ -71,12 +76,7 @@ const SECTION_ICON: Record<Section, React.ElementType> = {
 const SECTION_LINKS: Record<Section, { label: string; href: string }[]> = {
   grocery: [
     { label: "Overview & graphs", href: "overview" },
-    { label: "Inventory / stock items", href: "inventory" },
-    { label: "Shelf items", href: "shelf" },
-    { label: "Item expiry", href: "expiry" },
-    { label: "To order", href: "to-order" },
-    { label: "Backlog", href: "backlog" },
-    { label: "Suspicious activity", href: "suspicious" },
+    { label: "Inventory (shelf, expiry, to order, backlog…)", href: "inventory" },
   ],
   "bright-idea": [
     { label: "Products", href: "" },
@@ -380,7 +380,7 @@ function MenuFlyout({
                         onClick={onNavigate}
                         title={`New ${dt!.label}`}
                         aria-label={`New ${dt!.label}`}
-                        className="mr-1 grid h-5 w-5 place-items-center rounded text-slate-400 opacity-0 transition hover:bg-blue-600 hover:text-white group-hover/item:opacity-100"
+                        className="mr-1 grid h-5 w-5 place-items-center rounded text-slate-400 opacity-0 transition hover:bg-violet-500 hover:text-white group-hover/item:opacity-100"
                       >
                         <Plus size={13} />
                       </Link>
@@ -409,11 +409,11 @@ const WAREHOUSE_TABS: Record<Section, [string, string][]> = {
   grocery: [
     ["", "Overview"],
     ["inventory", "Inventory"],
-    ["shelf", "Shelf items"],
-    ["expiry", "Expiry"],
-    ["to-order", "To order"],
-    ["backlog", "Backlog"],
-    ["suspicious", "Suspicious activity"],
+    ["shelf", "Inventory · On the shelf"],
+    ["expiry", "Inventory · Expiring"],
+    ["to-order", "Inventory · To order"],
+    ["backlog", "Inventory · Backlog"],
+    ["suspicious", "Inventory · Suspicious activity"],
   ],
   "bright-idea": [["", "Products"]],
   "raw-material": [
@@ -431,6 +431,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
   const { data, user, logout } = useStore();
   const pathname = usePathname();
   const [palette, setPalette] = useState(false);
+  const fullView = useMemo(() => isFullUrl(), [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
   // (8, 10) display: light / dark theme and comfortable / compact rows, remembered on this computer
   const [display, setDisplay] = useState<{ theme: "light" | "dark"; density: "comfortable" | "compact" }>({
     theme: "light",
@@ -570,6 +571,8 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
     ? reorderRows(data).filter((r) => r.status === "Out" || r.status === "Short for stores").length
     : 0;
   const todoCount = isAdmin ? todoItems(data).length : 0;
+  // birthdays and anniversaries today that haven't been wished yet
+  const wishesToday = role === "executive" ? 0 : celebrations(data, 0).filter((c) => !c.wished).length;
   const WS_ICON: Record<string, React.ElementType> = {
     sell: Receipt,
     buy: ShoppingCart,
@@ -586,6 +589,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
             items: [
               { label: "Point of Sale", href: `${base}/pos`, icon: Store },
               { label: "Sales & bills", href: `${base}/stores/${myStore?.id ?? ""}/sales`, icon: Receipt },
+              { label: "Loyalty", href: `${base}/loyalty`, icon: Gift, badge: wishesToday },
             ],
           },
           {
@@ -621,6 +625,10 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
         ? [
             { items: [{ label: "Dashboard", href: base, icon: LayoutDashboard }] },
             {
+              title: "Cash",
+              items: [{ label: "Cash flow forecast", href: `${base}/cash-forecast`, icon: Wallet }],
+            },
+            {
               title: "Stores",
               items: [{ label: "Stores & deliveries", href: `${base}/stores`, icon: Truck }],
             },
@@ -629,6 +637,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
               items: [
                 { label: "Sales trends", href: `${base}/trends`, icon: TrendingUp },
                 { label: "Credit control", href: `${base}/credit`, icon: CreditCard },
+                { label: "Loyalty", href: `${base}/loyalty`, icon: Gift },
                 { label: "Stock ageing", href: `${base}/stock-ageing`, icon: Hourglass },
               ],
             },
@@ -647,7 +656,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
               {
                 items: [
                   { label: "Dashboard", href: base, icon: LayoutDashboard },
-                  { label: "To-do", href: `${base}/todo`, icon: Inbox, badge: todoCount },
+                  { label: "Action Centre", href: `${base}/todo`, icon: Inbox, badge: todoCount },
                   { label: "Warehouse", href: `${base}/warehouse`, icon: Warehouse, menu: "warehouse" },
                 ],
               },
@@ -657,11 +666,18 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
                 items: [
                   { label: "Sales trends", href: `${base}/trends`, icon: TrendingUp },
                   { label: "Credit control", href: `${base}/credit`, icon: CreditCard, badge: overLimit },
+                  { label: "Cash forecast", href: `${base}/cash-forecast`, icon: Wallet },
                   { label: "Stock ageing", href: `${base}/stock-ageing`, icon: Hourglass },
                   { label: "Stores & dispatch", href: `${base}/stores`, icon: Truck, badge: openTransfers },
                   { label: "Buy stock", href: `${base}/reorder`, icon: ShoppingCart, badge: mustBuy },
                   { label: "Point of Sale", href: `${base}/pos`, icon: Store },
-                  { label: "Approvals", href: `${base}/approvals`, icon: ShieldCheck, badge: pendingApprovals },
+                  { label: "Loyalty", href: `${base}/loyalty`, icon: Gift, badge: wishesToday },
+                  {
+                    label: "Approvals",
+                    href: `${base}/approvals`,
+                    icon: ShieldCheck,
+                    badge: pendingApprovals,
+                  },
                   { label: "Stock counts", href: `${base}/count`, icon: ClipboardCheck },
                   { label: "Scan & labels", href: `${base}/labels`, icon: ScanLine },
                 ],
@@ -692,6 +708,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
                 items: [
                   { label: "Store dispatch", href: `${base}/stores`, icon: Truck },
                   { label: "Point of Sale", href: `${base}/pos`, icon: Store },
+                  { label: "Loyalty", href: `${base}/loyalty`, icon: Gift, badge: wishesToday },
                   { label: "Scan", href: `${base}/scan`, icon: ScanLine },
                   { label: "Quick entry", href: `${base}/quick`, icon: PenLine },
                   { label: "Stock count", href: `${base}/count`, icon: ClipboardCheck },
@@ -911,7 +928,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
       <div
         className={`flex items-center gap-2.5 py-4 ${mini ? "justify-center px-2" : "pl-5 pr-10 lg:pr-5"}`}
       >
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 shadow-lg shadow-blue-900/40">
+        <span className="soft-logo grid h-9 w-9 shrink-0 place-items-center rounded-xl text-white">
           <BarChart3 size={18} />
         </span>
         {!mini && (
@@ -1105,10 +1122,48 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
     </nav>
   );
 
+  // full view (opened in a new tab from a table): no sidebar or top bar, every column and row
+  if (fullView)
+    return (
+      <FullViewContext.Provider value={true}>
+        <div className="full-view min-h-screen">
+          <header className="no-print sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur lg:px-8">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-rose-400 via-violet-500 to-teal-400 text-white shadow">
+              <BarChart3 size={16} />
+            </span>
+            <p className="truncate text-sm font-semibold text-slate-900">{data.settings.firmName}</p>
+            <span className="rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-medium text-violet-700 ring-1 ring-violet-200">
+              Full view
+            </span>
+            <div className="ml-auto flex items-center gap-2">
+              <button className="btn-ghost" onClick={() => window.print()}>
+                <Printer size={16} /> <span className="hidden sm:inline">Print</span>
+              </button>
+              <button
+                className="btn-ghost"
+                onClick={() => {
+                  window.close();
+                  // a tab the browser won't let a page close: go back to the normal screen instead
+                  setTimeout(() => router.push(pathname), 150);
+                }}
+              >
+                <X size={16} /> <span className="hidden sm:inline">Close</span>
+              </button>
+            </div>
+          </header>
+          <main className="px-4 py-5 lg:px-8">
+            <div key={pathname} className="page-in">
+              {children}
+            </div>
+          </main>
+        </div>
+      </FullViewContext.Provider>
+    );
+
   return (
     <div className="min-h-screen">
       <aside
-        className={`on-dark fixed inset-y-0 left-0 z-40 hidden bg-gradient-to-b from-ink-900 to-[#06122a] text-white transition-[width] duration-300 ease-out lg:block ${mini ? "w-[76px]" : "w-64"}`}
+        className={`soft-side on-dark fixed inset-y-0 left-0 z-40 hidden bg-gradient-to-b from-ink-900 to-[#06122a] text-white transition-[width] duration-300 ease-out lg:block ${mini ? "w-[76px]" : "w-64"}`}
       >
         {renderSidebar(mini)}
       </aside>
@@ -1130,7 +1185,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-slate-900/50" onClick={() => setMobileOpen(false)} />
-          <aside className="on-dark absolute inset-y-0 left-0 w-72 bg-ink-900 text-white">
+          <aside className="soft-side on-dark absolute inset-y-0 left-0 w-72 bg-ink-900 text-white">
             <button
               className="absolute right-3 top-5 p-1 text-slate-300"
               onClick={() => setMobileOpen(false)}
@@ -1220,7 +1275,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
                         onClick={() => setNewOpen(false)}
                         className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-100"
                       >
-                        <span className="grid h-6 w-6 place-items-center rounded-md bg-blue-50 text-blue-600">
+                        <span className="grid h-6 w-6 place-items-center rounded-md bg-violet-50 text-violet-600">
                           {qa.kind === "new" ? <Plus size={13} /> : <ArrowRight size={13} />}
                         </span>
                         <span className="flex-1">{qa.label}</span>
@@ -1233,7 +1288,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
                           setNewOpen(false);
                           setPalette(true);
                         }}
-                        className="w-full rounded-lg px-2.5 py-2 text-left text-xs font-medium text-blue-700 hover:bg-blue-50"
+                        className="w-full rounded-lg px-2.5 py-2 text-left text-xs font-medium text-violet-700 hover:bg-violet-50"
                       >
                         {quick.length - 12} more: press Ctrl K and type “new”
                       </button>
@@ -1335,7 +1390,10 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
         <main className={`mx-auto max-w-7xl p-4 lg:p-8 ${hasBottom ? "pb-24 lg:pb-8" : ""}`}>
           {hubHere && (
             // related screens one click apart, instead of going back to the menu
-            <div className="no-print -mt-2 mb-6 flex items-center gap-1 overflow-x-auto rounded-xl bg-slate-900/[0.04] p-1 lg:-mt-4">
+            <ScrollStrip
+              className="no-print -mt-2 mb-6 rounded-xl bg-slate-900/[0.04] lg:-mt-4"
+              innerClassName="gap-1 p-1"
+            >
               <span className="shrink-0 px-2.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
                 {hubHere.label}
               </span>
@@ -1343,6 +1401,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
                 <Link
                   key={t.href}
                   href={t.href}
+                  aria-current={t.href === pathname ? "page" : undefined}
                   className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition ${
                     t.href === pathname
                       ? "bg-white text-slate-900 shadow-sm"
@@ -1352,7 +1411,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
                   {t.label}
                 </Link>
               ))}
-            </div>
+            </ScrollStrip>
           )}
           {/* each page fades and slides in gently */}
           <div key={pathname} className="page-in">

@@ -52,9 +52,9 @@ export default function LoginPage() {
           </h1>
           <div className="mt-8 grid max-w-md gap-3">
             {[
-              ["#1baf7a", "Grocery", "Stock, shelves, expiry, backlog, suspicious activity"],
-              ["#eb6834", "Bright Idea", "Products by supplier & region, low-stock alerts"],
-              ["#2a78d6", "Raw Material", "Grain, pulse, vegetables & meat — import / export"],
+              ["#4fd1c5", "Grocery", "Stock, shelves, expiry, backlog, suspicious activity"],
+              ["#c4a7f0", "Bright Idea", "Products by supplier & region, low-stock alerts"],
+              ["#7cc4f4", "Raw Material", "Grain, pulse, vegetables & meat — import / export"],
             ].map(([c, t, d]) => (
               <div key={t} className="flex items-start gap-3 rounded-xl bg-white/5 p-3">
                 <span className="mt-1 h-3 w-3 shrink-0 rounded-full" style={{ background: c }} />

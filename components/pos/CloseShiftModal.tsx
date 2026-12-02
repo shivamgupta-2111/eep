@@ -66,12 +66,12 @@ export default function CloseShiftModal({
         <table className="rtable min-w-full text-sm">
           <thead>
             <tr>
-              <th className="th pl-0">Mode</th>
-              <th className="th text-right">Opening</th>
-              <th className="th text-right">Taken</th>
+              <th className="th pl-0">Payment Mode</th>
+              <th className="th text-right">Opening Balance</th>
+              <th className="th text-right">Collected</th>
               <th className="th text-right">Expected</th>
-              <th className="th">Counted</th>
-              <th className="th text-right">Difference</th>
+              <th className="th">Physical Count</th>
+              <th className="th text-right">Variance</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">

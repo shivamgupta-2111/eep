@@ -85,7 +85,7 @@ export default function StoreView({ st, dashboard = false }: { st: Rec; dashboar
       </div>
 
       {sum.inTransit.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-gradient-to-r from-violet-500/10 to-indigo-500/5 p-4">
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-gradient-to-r from-violet-500/10 to-rose-300/5 p-4">
           <Truck className="text-violet-600" size={22} />
           <div className="min-w-0 flex-1">
             <p className="font-semibold">

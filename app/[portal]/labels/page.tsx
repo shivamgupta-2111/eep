@@ -5,7 +5,7 @@ import { Printer } from "lucide-react";
 import QRCode from "qrcode";
 import { useStore } from "@/lib/store";
 import { PageHeader } from "@/components/ui";
-import { SECTION_META } from "@/lib/utils";
+import { SECTION_META, fmtMoney } from "@/lib/utils";
 
 function QR({ value }: { value: string }) {
   const [svg, setSvg] = useState("");
@@ -26,9 +26,9 @@ export default function Labels() {
           id: g.id,
           name: g.name,
           code: g.barcode,
-          sub: `${g.sku} · ₹${g.sellPrice}`,
+          sub: `${g.sku} · $${g.sellPrice}`,
         }))
-      : data.bright.map((b) => ({ id: b.id, name: b.productName, code: b.barcode, sub: `₹${b.unitPrice}` }));
+      : data.bright.map((b) => ({ id: b.id, name: b.productName, code: b.barcode, sub: fmtMoney(b.unitPrice) }));
 
   return (
     <div>

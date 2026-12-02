@@ -1,5 +1,7 @@
 "use client";
 
+import { readFullViewState } from "@/components/FullView";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { Toast } from "@/components/StockAction";
@@ -58,26 +60,27 @@ export default function GroceryPage() {
   const expiredCount = data.grocery.filter(
     (g) => daysUntil(g.expiryDate) <= data.settings.expiryWarningDays,
   ).length;
-  const tabs = [
-    { href: `${base}/overview`, label: "Overview" },
-    { href: `${base}/inventory`, label: "Inventory", count: data.grocery.length },
-    { href: `${base}/shelf`, label: "Shelf items" },
-    { href: `${base}/expiry`, label: "Expiry", count: expiredCount },
-    { href: `${base}/to-order`, label: "To order", count: data.grocery.filter(isLow).length },
-    {
-      href: `${base}/backlog`,
-      label: "Backlog",
-      count: data.backlog.filter((b) => b.status !== "done").length,
-    },
+  // two tabs; everything about the stock (shelf, expiry, re-order, backlog, suspicious) is a filter inside Inventory
+  const filters = [
+    { id: "inventory", label: "All items", count: data.grocery.length },
+    { id: "shelf", label: "On the shelf" },
+    { id: "expiry", label: "Expiring", count: expiredCount },
+    { id: "to-order", label: "To order", count: data.grocery.filter(isLow).length },
+    { id: "backlog", label: "Backlog", count: data.backlog.filter((b) => b.status !== "done").length },
     ...(isAdmin
       ? [
           {
-            href: `${base}/suspicious`,
+            id: "suspicious",
             label: "Suspicious activity",
             count: data.activity.filter((a) => a.suspicious && !a.reviewed).length,
           },
         ]
       : []),
+  ];
+  const inInventory = tab !== "overview";
+  const tabs = [
+    { href: `${base}/overview`, label: "Overview" },
+    { href: `${base}/inventory`, label: "Inventory", count: data.grocery.length },
   ];
 
   const views: Record<string, React.ReactNode> = {
@@ -93,7 +96,42 @@ export default function GroceryPage() {
   return (
     <div>
       <PageHeader title="Grocery" subtitle={SECTION_META.grocery.blurb} accent={COLOR} />
-      <TabLinks tabs={tabs} active={`${base}/${tab}`} />
+      <TabLinks tabs={tabs} active={inInventory ? `${base}/inventory` : `${base}/${tab}`} />
+      {inInventory && (
+        <div
+          className="no-print mb-6 flex flex-wrap items-center gap-2"
+          role="tablist"
+          aria-label="Inventory filter"
+        >
+          <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-400">Show</span>
+          {filters.map((f) => {
+            const on = f.id === tab;
+            return (
+              <Link
+                key={f.id}
+                role="tab"
+                aria-selected={on}
+                href={`${base}/${f.id}`}
+                scroll={false}
+                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition ${
+                  on
+                    ? "bg-violet-500 text-white shadow-sm shadow-violet-300/50"
+                    : "bg-violet-50 text-violet-700 hover:bg-violet-100"
+                }`}
+              >
+                {f.label}
+                {!!f.count && (
+                  <span
+                    className={`rounded-full px-1.5 text-xs ${on ? "bg-white/25 text-white" : "bg-white text-violet-600"}`}
+                  >
+                    {f.count}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+      )}
       {views[tab] ?? <NoAccess />}
     </div>
   );
@@ -262,10 +300,10 @@ function ItemForm({ initial, onSave }: { initial: GroceryItem; onSave: (g: Groce
           onChange={(e) => set("expiryDate", e.target.value)}
         />
       </Field>
-      <Field label="Cost price (₹)">
+      <Field label="Cost price ($)">
         <input className="input" type="number" min={0} value={f.costPrice} onChange={num("costPrice")} />
       </Field>
-      <Field label="Selling price (₹)">
+      <Field label="Selling price ($)">
         <input className="input" type="number" min={0} value={f.sellPrice} onChange={num("sellPrice")} />
       </Field>
       <datalist id="gcats">
@@ -280,6 +318,8 @@ function ItemForm({ initial, onSave }: { initial: GroceryItem; onSave: (g: Groce
           "Household",
           "Personal Care",
           "Sauces",
+          "Meat",
+          "Seafood",
         ].map((c) => (
           <option key={c} value={c} />
         ))}
@@ -353,8 +393,10 @@ function Inventory() {
   const [result, setResult] = useState<{ status: string; message: string } | null>(null);
   const clearResult = useCallback(() => setResult(null), []);
   const isAdmin = user!.role === "admin";
-  const [q, setQ] = useState("");
-  const [cat, setCat] = useState("All");
+  // the full report (new tab) opens with the same search and category
+  const carried = useMemo(() => readFullViewState<{ q: string; cat: string }>(), []);
+  const [q, setQ] = useState(carried.q ?? "");
+  const [cat, setCat] = useState(carried.cat ?? "All");
   const [editing, setEditing] = useState<GroceryItem | null>(null);
   const [dialog, setDialog] = useState<{ kind: "receive" | "adjust"; item: GroceryItem } | null>(null);
 
@@ -433,17 +475,18 @@ function Inventory() {
       </div>
 
       <Table
+        fullState={{ q, cat }}
         empty={!rows.length}
         head={
           <tr>
-            <th className="th">Item</th>
+            <th className="th">SKU / Item</th>
             <th className="th">Category</th>
-            <th className="th text-right">Store room</th>
-            <th className="th text-right">Shelf</th>
-            <th className="th text-right">Total</th>
+            <th className="th text-right">Back-store Stock</th>
+            <th className="th text-right">Shelf Stock</th>
+            <th className="th text-right">Total Qty</th>
             <th className="th">Status</th>
-            <th className="th">Expiry</th>
-            <th className="th text-right">Cost / Price</th>
+            <th className="th">Expiry Date</th>
+            <th className="th text-right">Cost / Selling Price</th>
             <th className="th no-print" />
           </tr>
         }
@@ -471,7 +514,7 @@ function Inventory() {
                 </span>
               </td>
               <td className="td text-right tabular-nums">
-                ₹{g.costPrice} / ₹{g.sellPrice}
+                ${g.costPrice} / ${g.sellPrice}
               </td>
               <td className="td no-print">
                 <div className="flex justify-end">
@@ -568,11 +611,11 @@ function Shelf() {
       <Table
         head={
           <tr>
-            <th className="th">Item</th>
-            <th className="th text-right">On shelf</th>
-            <th className="th text-right">In store room</th>
-            <th className="th">Shelf status</th>
-            <th className="th text-right">Price</th>
+            <th className="th">SKU / Item</th>
+            <th className="th text-right">Shelf Stock</th>
+            <th className="th text-right">Back-store Stock</th>
+            <th className="th">Shelf Status</th>
+            <th className="th text-right">Unit Price</th>
             <th className="th no-print" />
           </tr>
         }
@@ -591,7 +634,7 @@ function Shelf() {
                 <Badge tone="good">OK</Badge>
               )}
             </td>
-            <td className="td text-right tabular-nums">₹{g.sellPrice}</td>
+            <td className="td text-right tabular-nums">${g.sellPrice}</td>
             <td className="td no-print">
               <div className="flex justify-end gap-2">
                 <button
@@ -695,11 +738,11 @@ function Expiry() {
               <table className="rtable min-w-full">
                 <thead>
                   <tr>
-                    <th className="th pl-0">Item</th>
-                    <th className="th">Expiry date</th>
-                    <th className="th">Time left</th>
+                    <th className="th pl-0">SKU / Item</th>
+                    <th className="th">Expiry Date</th>
+                    <th className="th">Time Remaining</th>
                     <th className="th text-right">Units</th>
-                    <th className="th text-right">Value at risk</th>
+                    <th className="th text-right">Exposure Value</th>
                     <th className="th no-print" />
                   </tr>
                 </thead>
@@ -819,12 +862,12 @@ function ToOrder() {
           <table className="rtable min-w-full">
             <thead>
               <tr>
-                <th className="th pl-0">Item</th>
-                <th className="th">Supplier</th>
-                <th className="th text-right">Stock available</th>
-                <th className="th text-right">Re-order level</th>
-                <th className="th text-right">Suggested qty</th>
-                <th className="th text-right">Est. cost</th>
+                <th className="th pl-0">SKU / Item</th>
+                <th className="th">Vendor</th>
+                <th className="th text-right">Available Stock</th>
+                <th className="th text-right">Reorder Point</th>
+                <th className="th text-right">Recommended Order Qty</th>
+                <th className="th text-right">Estimated Cost</th>
                 <th className="th no-print" />
               </tr>
             </thead>
@@ -922,10 +965,10 @@ function Backlog() {
         head={
           <tr>
             <th className="th">Task</th>
-            <th className="th">Item</th>
-            <th className="th text-right">Qty</th>
-            <th className="th">Created</th>
-            <th className="th">Due</th>
+            <th className="th">SKU / Item</th>
+            <th className="th text-right">Quantity</th>
+            <th className="th">Created On</th>
+            <th className="th">Due Date</th>
             <th className="th">Status</th>
           </tr>
         }
@@ -1086,12 +1129,12 @@ function Suspicious() {
         empty={!flagged.length}
         head={
           <tr>
-            <th className="th">When</th>
+            <th className="th">Timestamp</th>
             <th className="th">User</th>
             <th className="th">Action</th>
-            <th className="th">Item</th>
+            <th className="th">SKU / Item</th>
             <th className="th text-right">Change</th>
-            <th className="th">Why flagged</th>
+            <th className="th">Exception Reason</th>
             <th className="th no-print" />
           </tr>
         }

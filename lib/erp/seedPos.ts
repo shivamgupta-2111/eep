@@ -61,8 +61,8 @@ export function seedPOS(d: ErpData, rnd: () => number) {
   };
 
   const tender = (total: number) => {
-    const steps = [10, 50, 100, 500];
-    const s = pick(steps.filter((x) => x >= total / 20).concat([500]));
+    const steps = [1, 5, 10, 20, 50, 100];
+    const s = pick(steps.filter((x) => x >= total / 20).concat([100]));
     return Math.max(total, Math.ceil(total / s) * s);
   };
 
@@ -117,8 +117,8 @@ export function seedPOS(d: ErpData, rnd: () => number) {
             : k < 0.93
               ? [{ mode: "Card", account: "hdfc", amount: total, reference: `XX${int(1000, 9999)}` }]
               : [
-                  { mode: "UPI", account: "hdfc", amount: Math.floor(total / 2) },
-                  { mode: "Cash", account: "cash", amount: total - Math.floor(total / 2) },
+                  { mode: "UPI", account: "hdfc", amount: round2(total / 2) },
+                  { mode: "Cash", account: "cash", amount: round2(total - round2(total / 2)) },
                 ];
       const done = run("pos-invoice", r, u);
       if (done) made.push(done);
@@ -147,7 +147,7 @@ export function seedPOS(d: ErpData, rnd: () => number) {
     if (!close) return;
     const c = newRec(d, DOCTYPES["pos-closing-entry"], u, { openingEntry: oe.name, postingDate: day(n) });
     DOCTYPES["pos-closing-entry"].compute!(d, c);
-    const short = rnd() < 0.2 ? pick([-50, -20, 10, -100]) : 0;
+    const short = rnd() < 0.2 ? pick([-5, -2, 1, -10]) : 0;
     c.payments = c.payments.map((p: Row) => ({
       ...p,
       counted: p.mode === "Cash" ? round2(p.expected + short) : p.expected,

@@ -127,7 +127,7 @@ export interface Settings {
   approveWriteOffs: boolean;
   approveExports: boolean;
   /** board targets shown as gauges (optional; sensible defaults apply) */
-  salesTarget?: number; // ₹ per month
+  salesTarget?: number; // $ per month
   marginTarget?: number; // gross margin %
   stockTurnTarget?: number; // times a year
   /** demo mode: fill in counter sales for days the app wasn't opened (default on) */
@@ -152,6 +152,18 @@ export interface ErpData {
   tasks: Task[];
   handover: HandoverNote[];
   counts: StockCount[];
+  /** monthly sales from before the live data starts (older system / imported history) */
+  salesHistory?: SalesMonth[];
+  /** loyalty programme: members, points and settings */
+  loyalty?: import("./erp/loyalty").LoyaltyData;
+}
+
+export interface SalesMonth {
+  month: string; // yyyy-mm
+  section: Section;
+  sales: number;
+  cost: number;
+  orders: number;
 }
 
 // actions & approvals

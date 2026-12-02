@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { MoreHorizontal, X } from "lucide-react";
+import { Maximize2, MoreHorizontal, X } from "lucide-react";
+import { openFullView, useFullView } from "./FullView";
+import ScrollStrip from "./ScrollStrip";
 import { CountUpText } from "./CountUp";
-import { useEffect, useRef, useState } from "react";
+import { Children, isValidElement, useEffect, useRef, useState } from "react";
 
 export function PageHeader({
   title,
@@ -43,13 +45,17 @@ export function StatCard({
   icon?: React.ReactNode;
   tone?: "default" | "warn" | "danger" | "good";
 }) {
+  // soft pastels: lavender, peach, pink and mint
   const t = {
-    default: { chip: "from-blue-500 to-indigo-500 shadow-blue-500/30", rule: "from-blue-500 to-indigo-400" },
-    warn: { chip: "from-amber-400 to-orange-500 shadow-amber-500/30", rule: "from-amber-400 to-orange-400" },
-    danger: { chip: "from-rose-500 to-red-600 shadow-red-500/30", rule: "from-rose-500 to-red-400" },
+    default: {
+      chip: "from-violet-400 to-purple-300 shadow-violet-300/40",
+      rule: "from-violet-300 to-purple-200",
+    },
+    warn: { chip: "from-amber-300 to-orange-300 shadow-orange-300/40", rule: "from-amber-200 to-orange-300" },
+    danger: { chip: "from-rose-400 to-rose-300 shadow-rose-300/40", rule: "from-rose-300 to-rose-200" },
     good: {
-      chip: "from-emerald-400 to-teal-500 shadow-emerald-500/30",
-      rule: "from-emerald-400 to-teal-400",
+      chip: "from-teal-300 to-emerald-300 shadow-teal-300/40",
+      rule: "from-teal-200 to-emerald-300",
     },
   }[tone];
   // no box: a thin coloured line on the left, then the number
@@ -67,7 +73,11 @@ export function StatCard({
         <p className="text-sm font-medium text-slate-500">{label}</p>
       </div>
       <p className="mt-1.5 break-words text-2xl font-bold tabular-nums tracking-tight text-slate-900 sm:text-[28px] sm:leading-9">
-        {typeof value === "string" || typeof value === "number" ? <CountUpText text={String(value)} /> : value}
+        {typeof value === "string" || typeof value === "number" ? (
+          <CountUpText text={String(value)} />
+        ) : (
+          value
+        )}
       </p>
       {hint && <div className="chip-in mt-0.5 text-xs text-slate-500">{hint}</div>}
     </div>
@@ -82,13 +92,14 @@ export function TabLinks({
   active: string;
 }) {
   return (
-    <div className="no-print mb-6 flex gap-1 overflow-x-auto border-b border-slate-200">
+    <ScrollStrip className="no-print mb-6 border-b border-slate-200" innerClassName="gap-1">
       {tabs.map((t) => {
         const on = t.href === active;
         return (
           <Link
             key={t.href}
             href={t.href}
+            aria-current={on ? "page" : undefined}
             className={`-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition ${
               on ? "border-ink-900 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800"
             }`}
@@ -100,7 +111,7 @@ export function TabLinks({
           </Link>
         );
       })}
-    </div>
+    </ScrollStrip>
   );
 }
 
@@ -114,14 +125,15 @@ export function TabButtons<T extends string>({
   onChange: (t: T) => void;
 }) {
   return (
-    <div className="no-print flex max-w-full gap-1 overflow-x-auto border-b border-slate-200">
+    <ScrollStrip className="no-print max-w-full border-b border-slate-200" innerClassName="gap-1">
       {tabs.map((t) => (
         <button
           key={t.id}
+          aria-selected={active === t.id}
           onClick={() => onChange(t.id)}
           className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition ${
             active === t.id
-              ? "border-blue-600 text-slate-900"
+              ? "border-violet-600 text-slate-900"
               : "border-transparent text-slate-500 hover:text-slate-800"
           }`}
         >
@@ -133,7 +145,7 @@ export function TabButtons<T extends string>({
           )}
         </button>
       ))}
-    </div>
+    </ScrollStrip>
   );
 }
 
@@ -260,34 +272,91 @@ export function Badge({
   children: React.ReactNode;
 }) {
   const cls = {
-    good: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
-    warn: "bg-amber-50 text-amber-800 ring-1 ring-amber-200",
-    danger: "bg-red-50 text-red-700 ring-1 ring-red-200",
-    info: "bg-sky-50 text-sky-700 ring-1 ring-sky-200",
+    // soft pastels: turquoise for good, peach for warning, pink for problems, lavender for info
+    good: "bg-teal-50 text-teal-700 ring-1 ring-teal-200",
+    warn: "bg-orange-50 text-orange-700 ring-1 ring-orange-200",
+    danger: "bg-rose-50 text-rose-700 ring-1 ring-rose-200",
+    info: "bg-violet-50 text-violet-700 ring-1 ring-violet-200",
     muted: "bg-slate-100 text-slate-600 ring-1 ring-slate-200",
   }[tone];
   return <span className={`badge ${cls}`}>{children}</span>;
 }
 
+/** how many columns a table head has */
+function countCols(head: React.ReactNode): number {
+  let n = 0;
+  const walk = (node: React.ReactNode) =>
+    Children.forEach(node, (c) => {
+      if (!isValidElement(c)) return;
+      const el = c as React.ReactElement<{ children?: React.ReactNode }>;
+      if (el.type === "th" || el.type === "td") n++;
+      else walk(el.props.children);
+    });
+  walk(head);
+  return n;
+}
+
+/**
+ * A data grid. On normal pages it shows the key columns (the first `basic` plus the last one,
+ * usually the status) and the first `preview` rows, with a footer that opens the full view in a
+ * new tab. In the full view (?full=1) every column and row is shown.
+ * Pass basic={false} / preview={false} to always show everything.
+ */
 export function Table({
   head,
   children,
   empty,
+  basic = 5,
+  preview = 7,
+  fullState,
+  total,
 }: {
   head: React.ReactNode;
   children: React.ReactNode;
   empty?: boolean;
+  basic?: number | false;
+  preview?: number | false;
+  /** filters / search to carry into the full view */
+  fullState?: Record<string, unknown>;
+  /** the real number of records, when the page only passes the first few rows */
+  total?: number;
 }) {
+  const full = useFullView();
+  const rows = Children.toArray(children);
+  const cols = countCols(head);
+  const hideCols = !full && basic !== false && cols > basic + 1 ? cols - basic - 1 : 0;
+  const shown = !full && preview !== false ? rows.slice(0, preview) : rows;
+  const all = Math.max(total ?? 0, rows.length);
+  const hiddenRows = all - shown.length;
   return (
     <div>
       {/* a data grid: long lists scroll inside, with the column names staying on top */}
-      <div className="grid-scroll overflow-auto">
-        <table className="rtable flat-table min-w-full">
+      <div className={`grid-scroll overflow-auto ${full ? "grid-full" : ""}`}>
+        <table
+          className={`rtable flat-table min-w-full ${hideCols ? "tbl-basic" : ""}`}
+          data-keep={hideCols ? basic : undefined}
+        >
           <thead className="grid-head border-b border-slate-200">{head}</thead>
-          <tbody className="divide-y divide-slate-200/70">{children}</tbody>
+          <tbody className="divide-y divide-slate-200/70">{shown}</tbody>
         </table>
       </div>
       {empty && <p className="p-8 text-center text-sm text-slate-500">Nothing to show here.</p>}
+      {(hideCols > 0 || hiddenRows > 0) && (
+        <div className="table-foot no-print">
+          <span>
+            Showing {shown.length.toLocaleString("en-CA")} of {all.toLocaleString("en-CA")} records
+            {hideCols > 0 && (
+              <>
+                {" "}
+                · {hideCols} more {hideCols === 1 ? "column" : "columns"}
+              </>
+            )}
+          </span>
+          <button type="button" className="table-foot-btn" onClick={() => openFullView(fullState)}>
+            <Maximize2 size={14} /> Open full view
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -310,7 +379,7 @@ export function Card({
           <div>
             {title && (
               <h3 className="flex items-center gap-2 font-semibold text-slate-900">
-                <span className="h-4 w-1 rounded-full bg-gradient-to-b from-blue-500 to-indigo-500" />
+                <span className="h-4 w-1 rounded-full bg-gradient-to-b from-rose-400 via-violet-400 to-teal-400" />
                 {title}
               </h3>
             )}

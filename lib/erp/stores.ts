@@ -324,7 +324,7 @@ export function receive(
     u,
     [
       issues
-        ? `${damaged} damaged, ${short} short (₹${lossValue.toLocaleString("en-IN")} written off)`
+        ? `${damaged} damaged, ${short} short ($${lossValue.toLocaleString("en-CA")} written off)`
         : "All items OK",
       note,
     ]

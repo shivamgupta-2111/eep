@@ -78,7 +78,7 @@ export default function TasksPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader
         title={isAdmin ? "Daily tasks" : "My tasks today"}
-        subtitle={today().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
+        subtitle={today().toLocaleDateString("en-CA", { weekday: "long", day: "numeric", month: "long" })}
         actions={
           <button className="btn-primary" onClick={() => setAdding(true)}>
             <Plus size={16} /> {isAdmin ? "Assign task" : "Add task"}
@@ -236,7 +236,7 @@ export default function TasksPage() {
                 <Row key={x.id}>
                   <Truck size={16} className="text-slate-400" />
                   <span className="min-w-0 flex-1 text-sm">
-                    {x.shipmentNo}: {x.product} {x.quantity.toLocaleString("en-IN")} kg
+                    {x.shipmentNo}: {x.product} {x.quantity.toLocaleString("en-CA")} kg
                     <span className="block text-xs text-slate-500">
                       {x.buyer} · {x.destination} · {x.carrier} {x.vehicleNo}
                     </span>

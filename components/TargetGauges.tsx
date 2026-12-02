@@ -23,7 +23,7 @@ export default function TargetGauges({ settingsHref }: { settingsHref?: string }
       subtitle={`Sales ${monthDates} · margin and stock turns over the last 90 days, against the board's targets`}
       action={
         settingsHref && (
-          <Link href={settingsHref} className="text-sm font-medium text-blue-700 hover:underline">
+          <Link href={settingsHref} className="text-sm font-medium text-violet-700 hover:underline">
             Set targets →
           </Link>
         )

@@ -170,14 +170,14 @@ export default function Banking() {
           title="In the books, not cleared by the bank"
           subtitle={`Since ${fmtDate(view.from)}, when statement lines start`}
         >
-          <div className="max-h-[520px] overflow-y-auto">
+          <div className="overflow-x-auto">
             <table className="rtable min-w-full text-sm">
               <thead className="sticky top-0 bg-white">
                 <tr>
-                  <th className="th pl-0">Date</th>
-                  <th className="th">Voucher</th>
-                  <th className="th text-right">Amount</th>
-                  <th className="th">Clear on</th>
+                  <th className="th pl-0">Posting Date</th>
+                  <th className="th">Voucher No.</th>
+                  <th className="th text-right">Net Amount</th>
+                  <th className="th">Clearance Date</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">

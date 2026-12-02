@@ -65,7 +65,7 @@ export default function OpenShift() {
         <div className="grid gap-3 sm:grid-cols-2">
           {profiles.map((p) => {
             const meta = SECTION_META[p.section as "grocery" | "bright-idea"] ?? {
-              color: "#d97706",
+              color: "#f4a979",
               label: "Store · all sections",
             };
             const Icon = p.section === "grocery" ? ShoppingBasket : p.section === "all" ? Store : Lightbulb;

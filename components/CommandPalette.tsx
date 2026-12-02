@@ -12,7 +12,7 @@ import { recs } from "@/lib/erp/ledger";
 import { doJob, todoItems, type TodoKind } from "@/lib/erp/todo";
 import { creditRows, reminderLink } from "@/lib/erp/credit";
 
-/** words you can start a command with, and the To-do jobs each one does */
+/** words you can start a command with, and the Action Centre jobs each one does */
 const VERBS: Record<string, { kinds: TodoKind[]; past: string }> = {
   approve: { kinds: ["approval", "store-request"], past: "Approved" },
   reject: { kinds: ["approval"], past: "Rejected" },
@@ -211,7 +211,7 @@ export default function CommandPalette({
         href: `${base}/todo`,
         group: "Do it now",
         kind: "page",
-        hint: "Open To-do",
+        hint: "Open Action Centre",
       });
     return out;
   }, [open, q, data, user, run, base]);
@@ -364,13 +364,13 @@ export default function CommandPalette({
                     onMouseMove={() => setSel(i)}
                     onClick={() => go(j)}
                     className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm ${
-                      sel === i ? "bg-blue-50 text-blue-900" : "text-slate-700"
+                      sel === i ? "bg-violet-50 text-violet-900" : "text-slate-700"
                     }`}
                   >
                     <span
                       className={`grid h-7 w-7 shrink-0 place-items-center rounded-md ${
                         j.kind === "new" || j.kind === "action"
-                          ? "bg-gradient-to-br from-blue-500 to-indigo-500 text-white"
+                          ? "bg-gradient-to-br from-violet-400 to-rose-300 text-white"
                           : "bg-slate-100 text-slate-500"
                       }`}
                     >
@@ -378,7 +378,7 @@ export default function CommandPalette({
                     </span>
                     <span className="min-w-0 flex-1 truncate font-medium">{j.label}</span>
                     <span className="shrink-0 truncate text-xs text-slate-400">{j.hint ?? j.group}</span>
-                    {sel === i && <CornerDownLeft size={14} className="shrink-0 text-blue-500" />}
+                    {sel === i && <CornerDownLeft size={14} className="shrink-0 text-violet-500" />}
                   </button>
                 );
               })}

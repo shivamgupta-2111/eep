@@ -55,12 +55,12 @@ export default function PerformancePage() {
       <Table
         head={
           <tr>
-            <th className="th">Rep</th>
-            <th className="th w-56">Sales this month</th>
-            <th className="th w-48">Tasks this week</th>
-            <th className="th text-right">Moves (week)</th>
-            <th className="th text-right">Count accuracy</th>
-            <th className="th text-right">Flags</th>
+            <th className="th">Sales Representative</th>
+            <th className="th w-56">MTD Sales</th>
+            <th className="th w-48">Weekly Tasks</th>
+            <th className="th text-right">Weekly Movement</th>
+            <th className="th text-right">Count Accuracy</th>
+            <th className="th text-right">Exceptions</th>
             <th className="th text-right">Rejected</th>
             <th className="th" />
           </tr>
@@ -122,7 +122,7 @@ export default function PerformancePage() {
               setEditing(null);
             }}
           >
-            <Field label="Monthly sales target (₹)">
+            <Field label="Monthly sales target ($)">
               <input
                 className="input"
                 type="number"

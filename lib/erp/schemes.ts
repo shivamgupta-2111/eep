@@ -1,5 +1,5 @@
 // Schemes & offers: set once by the admin, applied by themselves at every POS counter.
-// e.g. "10% off all LED bulbs this week", "Buy 2 get 1 free on Marie Biscuits", "5% off bills above ₹2,000",
+// e.g. "10% off all LED bulbs this week", "Buy 2 get 1 free on Marie Biscuits", "5% off bills above $50",
 // "Happy hours: 4–6 pm, 8% off bakery".
 
 import type { ErpData } from "@/lib/types";
@@ -7,7 +7,7 @@ import type { Cart, CartLine } from "./pos";
 import { getRec, recs } from "./ledger";
 import type { Rec } from "./types";
 
-export const SCHEME_KINDS = ["% off", "₹ off per unit", "Buy X get Y free", "% off the bill above"] as const;
+export const SCHEME_KINDS = ["% off", "$ off per unit", "Buy X get Y free", "% off the bill above"] as const;
 export const SCHEME_SCOPES = ["All items", "Section", "Item group", "Item"] as const;
 
 const ymdLocal = (t: Date) =>
@@ -44,7 +44,7 @@ function covers(d: ErpData, s: Rec, code: string) {
 function linePct(s: Rec, l: CartLine) {
   const v = Number(s.value ?? 0);
   if (s.kind === "% off") return v;
-  if (s.kind === "₹ off per unit") return l.rate ? Math.min(100, (v / l.rate) * 100) : 0;
+  if (s.kind === "$ off per unit") return l.rate ? Math.min(100, (v / l.rate) * 100) : 0;
   if (s.kind === "Buy X get Y free") {
     const x = Number(s.buyQty ?? 0),
       y = Number(s.freeQty ?? 0);
@@ -93,7 +93,7 @@ export function withSchemes(d: ErpData, cart: Cart, now = new Date()): { cart: C
     if (slab)
       applied.push({
         scheme: slab.name,
-        label: `${slab.name} (bill above ₹${Number(slab.minBill).toLocaleString("en-IN")})`,
+        label: `${slab.name} (bill above $${Number(slab.minBill).toLocaleString("en-CA")})`,
       });
     return { cart: { ...cart, lines, billDiscountPct, billScheme: slab?.name }, applied };
   }
@@ -137,13 +137,13 @@ export function seedSchemes(d: ErpData, now = new Date()) {
     },
     {
       id: id(),
-      name: "5% off bills above ₹2,000",
+      name: "5% off bills above $50",
       docstatus: 0,
       active: true,
       kind: "% off the bill above",
       appliesTo: "All items",
       value: 5,
-      minBill: 2000,
+      minBill: 50,
       validFrom: day(-7),
       validTo: day(60),
     },

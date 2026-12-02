@@ -80,7 +80,7 @@ export function dashData(d: ErpData, f: DashFilter, now = new Date()) {
     for (let i = 0; i < span; i++) {
       const day = ymd(shift(start, i));
       buckets.push({
-        label: new Date(day + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
+        label: new Date(day + "T00:00:00").toLocaleDateString("en-CA", { day: "numeric", month: "short" }),
         from: day,
         to: day,
         selling: 0,
@@ -92,7 +92,7 @@ export function dashData(d: ErpData, f: DashFilter, now = new Date()) {
     for (let m = new Date(s.getFullYear(), s.getMonth(), 1); ymd(m) <= cur.to; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
       const end = new Date(m.getFullYear(), m.getMonth() + 1, 0);
       buckets.push({
-        label: m.toLocaleDateString("en-IN", { month: "short", year: "2-digit" }),
+        label: m.toLocaleDateString("en-CA", { month: "short", year: "2-digit" }),
         from: ymd(m) < cur.from ? cur.from : ymd(m),
         to: ymd(end) > cur.to ? cur.to : ymd(end),
         selling: 0,

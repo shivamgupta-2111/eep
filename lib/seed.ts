@@ -1,4 +1,6 @@
 import { seedSchemes } from "./erp/schemes";
+import { buildSalesHistory } from "./erp/history";
+import { ensureLoyalty } from "./erp/loyalty";
 import type {
   ActivityLog,
   ApprovalRequest,
@@ -16,7 +18,8 @@ import type {
   RawImport,
   Transaction,
 } from "./types";
-import { addDays, isoDate, today } from "./utils";
+import { addDays, isoDate, today, usd } from "./utils";
+import { round2 } from "./erp/ledger";
 import { buildCore } from "./erp/seed";
 import { seedDocs } from "./erp/seedDocs";
 import { seedPOS } from "./erp/seedPos";
@@ -42,45 +45,47 @@ export function buildSeed(): ErpData {
   const id = (p: string) => `${p}${++n}`;
 
   // grocery
+  // an international mix, priced in dollars (cost, selling price)
   const groceryDefs: [string, string, string, number, number][] = [
-    ["Basmati Rice 5kg", "Staples", "bag", 520, 640],
-    ["Whole Wheat Atta 10kg", "Staples", "bag", 380, 460],
-    ["Toor Dal 1kg", "Staples", "pack", 135, 165],
-    ["Sunflower Oil 1L", "Oils", "bottle", 140, 175],
-    ["Mustard Oil 1L", "Oils", "bottle", 160, 195],
-    ["Amul Butter 500g", "Dairy", "pack", 245, 285],
-    ["Toned Milk 1L", "Dairy", "pack", 52, 62],
-    ["Paneer 200g", "Dairy", "pack", 80, 99],
-    ["Curd 400g", "Dairy", "cup", 38, 48],
-    ["Brown Bread", "Bakery", "loaf", 38, 50],
-    ["Rusk 300g", "Bakery", "pack", 45, 60],
-    ["Marie Biscuits", "Snacks", "pack", 28, 35],
-    ["Potato Chips 90g", "Snacks", "pack", 17, 20],
-    ["Masala Noodles 4-pack", "Snacks", "pack", 48, 60],
-    ["Tea Leaves 500g", "Beverages", "pack", 210, 260],
-    ["Instant Coffee 100g", "Beverages", "jar", 290, 345],
-    ["Orange Juice 1L", "Beverages", "carton", 95, 125],
-    ["Sugar 1kg", "Staples", "pack", 42, 50],
-    ["Iodised Salt 1kg", "Staples", "pack", 20, 28],
-    ["Turmeric Powder 200g", "Spices", "pack", 52, 68],
-    ["Red Chilli Powder 200g", "Spices", "pack", 60, 78],
-    ["Garam Masala 100g", "Spices", "pack", 70, 92],
-    ["Dish Wash Liquid 750ml", "Household", "bottle", 110, 140],
-    ["Detergent Powder 1kg", "Household", "pack", 95, 125],
-    ["Toothpaste 150g", "Personal Care", "tube", 78, 99],
-    ["Bath Soap 4-pack", "Personal Care", "pack", 120, 155],
-    ["Eggs (tray of 30)", "Dairy", "tray", 165, 199],
-    ["Tomato Ketchup 1kg", "Sauces", "bottle", 115, 145],
+    ["Basmati Rice, Premium Long Grain – 5 kg", "Staples", "bag", 9.2, 12.99],
+    ["All-Purpose Flour, Unbleached – 10 kg", "Staples", "bag", 11.5, 15.49],
+    ["Chicken Breast, Boneless Skinless – 1 kg", "Meat", "pack", 9.5, 13.99],
+    ["Canola Oil, Pure – 3 L", "Oils", "bottle", 7.4, 9.99],
+    ["Extra Virgin Olive Oil, Cold Pressed – 1 L", "Oils", "bottle", 9.8, 13.49],
+    ["Salted Butter, Creamery – 454 g", "Dairy", "pack", 4.6, 6.29],
+    ["2% Milk, Partly Skimmed – 2 L", "Dairy", "carton", 3.3, 4.49],
+    ["Atlantic Salmon Fillet, Fresh – 500 g", "Seafood", "pack", 9.2, 13.49],
+    ["Greek Yogurt, Plain 2% – 750 g", "Dairy", "tub", 3.9, 5.49],
+    ["Sourdough Loaf, Artisan – 680 g", "Bakery", "loaf", 3.2, 4.99],
+    ["Bagels, Plain – 6 pack", "Bakery", "pack", 2.6, 3.79],
+    ["Marie Biscuits, Tea Time – 250 g", "Snacks", "pack", 1.1, 1.59],
+    ["Potato Chips, Sea Salt – 200 g", "Snacks", "pack", 2.2, 3.29],
+    ["Instant Ramen, Chicken – 5 × 85 g", "Snacks", "pack", 2.1, 2.99],
+    ["Orange Pekoe Tea – 72 Bags", "Beverages", "box", 3.8, 5.49],
+    ["Ground Coffee, Medium Roast – 340 g", "Beverages", "bag", 7.9, 10.99],
+    ["Orange Juice, No Added Sugar – 1.54 L", "Beverages", "carton", 3.4, 4.79],
+    ["Sugar, Granulated – 2 kg", "Staples", "bag", 2.5, 3.49],
+    ["Soy Sauce, Naturally Brewed – 1 L", "Sauces", "bottle", 3.4, 4.99],
+    ["Smoked Bacon, Thick Cut – 375 g", "Meat", "pack", 4.1, 5.99],
+    ["Maple Syrup, Pure Grade A – 500 ml", "Sauces", "bottle", 7.5, 10.99],
+    ["Italian Seasoning, Herb Blend – 60 g", "Spices", "jar", 2.1, 3.19],
+    ["Flour Tortillas, Large – 10 pack", "Bakery", "pack", 2.9, 4.29],
+    ["Detergent, HE Liquid Laundry – 2.95 L", "Household", "bottle", 8.9, 12.99],
+    ["Feta Cheese, Greek – 200 g", "Dairy", "pack", 3.3, 4.79],
+    ["Shrimp, Raw Peeled – 340 g", "Seafood", "bag", 7.6, 10.99],
+    ["Eggs, Large Grade A – Dozen", "Dairy", "carton", 3.6, 4.99],
+    ["Tomato Ketchup, Classic – 1 kg", "Sauces", "bottle", 3.3, 4.79],
   ];
+
   const suppliers = [
     "Metro Wholesale",
     "Sharma Traders",
     "FreshLink Distributors",
     "Gupta & Sons",
-    "Om Agencies",
+    "Omni Agencies",
   ];
   const grocery: GroceryItem[] = groceryDefs.map(([name, category, unit, cost, sell], i) => {
-    const perishable = ["Dairy", "Bakery", "Beverages"].includes(category);
+    const perishable = ["Dairy", "Bakery", "Beverages", "Meat", "Seafood"].includes(category);
     const expiryOffset = perishable ? int(-4, 25) : int(-10, 300);
     const reorderLevel = int(15, 40);
     const low = i % 6 === 2;
@@ -156,21 +161,21 @@ export function buildSeed(): ErpData {
   // bright idea
   const regions = ["North", "South", "East", "West", "Central"];
   const brightDefs = [
-    "LED Bulb 9W",
-    "LED Tube Light 20W",
-    "Ceiling Fan 1200mm",
-    "Table Lamp",
-    "Extension Board 4-way",
-    "Solar Garden Light",
-    "Emergency Lamp",
-    "Smart Plug",
-    "Decorative String Lights",
-    "Panel Light 15W",
-    "Night Lamp",
-    "Torch Rechargeable",
-    "Wall Switch Set",
-    "Copper Wire 90m",
-    "Inverter Bulb 12W",
+    "LED Bulb 9 W, Daylight A19 E26",
+    "LED Tube Light 20 W, 4 ft Batten",
+    "Ceiling Fan 52 in, ENERGY STAR",
+    "Table Lamp, LED Adjustable Arm",
+    "Extension Board, 4-Way Surge Protected",
+    "Solar Garden Light, IP65 Weatherproof",
+    "Emergency Lamp, Rechargeable 60 LED",
+    "Smart Plug, Wi-Fi 15 A",
+    "Decorative String Lights, LED 10 m",
+    "Panel Light 15 W, Slim Round LED",
+    "Night Lamp, Plug-in LED 0.5 W",
+    "Torch, Rechargeable LED 1 W",
+    "Wall Switch Set, Decora 15 A (10 pcs)",
+    "Copper Wire, NMD90 14/2 – 75 m",
+    "Inverter Bulb 12 W, 4 h Backup",
   ];
   const brightSuppliers = [
     "Lumen India",
@@ -188,38 +193,38 @@ export function buildSeed(): ErpData {
       region: regions[i % regions.length],
       quantity: i % 4 === 1 ? int(2, minQuantity - 1) : int(minQuantity + 5, 400),
       minQuantity,
-      unitPrice: int(60, 2400),
+      unitPrice: usd(int(60, 2400)),
       barcode: `891${String(2000000000 + i * 6131)}`,
     };
   });
 
   // raw material
   const rawDefs: [string, RawCategory, number, number][] = [
-    ["Wheat", "Grain", 180, 26],
-    ["Paddy Rice", "Grain", 240, 32],
-    ["Maize", "Grain", 150, 21],
-    ["Chana", "Pulse", 270, 62],
-    ["Moong", "Pulse", 240, 88],
-    ["Masoor", "Pulse", 270, 74],
-    ["Onion", "Vegetable", 30, 22],
-    ["Potato", "Vegetable", 45, 18],
-    ["Tomato", "Vegetable", 10, 28],
-    ["Chicken", "Meat", 3, 165],
-    ["Mutton", "Meat", 4, 560],
-    ["Fish (Rohu)", "Meat", 2, 210],
+    ["Wheat, CWRS No. 1", "Grain", 180, 26],
+    ["Paddy Rice, Long Grain", "Grain", 240, 32],
+    ["Maize, Yellow Feed Grade", "Grain", 150, 21],
+    ["Chickpeas, Small Brown", "Pulse", 270, 62],
+    ["Mung Beans, Whole", "Pulse", 240, 88],
+    ["Red Lentils, Whole", "Pulse", 270, 74],
+    ["Onion, Yellow Spanish", "Vegetable", 30, 22],
+    ["Potato, Russet Table Grade", "Vegetable", 45, 18],
+    ["Tomato, Hybrid Grade A", "Vegetable", 10, 28],
+    ["Chicken, Broiler Dressed", "Meat", 3, 165],
+    ["Mutton, Goat Bone-in", "Meat", 4, 560],
+    ["Fish (Atlantic Salmon), Fresh Whole", "Meat", 2, 210],
   ];
   const origins = [
-    "Punjab",
-    "Haryana",
-    "Madhya Pradesh",
-    "Maharashtra",
-    "Andhra Pradesh",
-    "Uttar Pradesh",
+    "Saskatchewan",
+    "Alberta",
+    "Manitoba",
+    "Ontario",
+    "British Columbia",
+    "Quebec",
     "Imported – Australia",
   ];
   const rawSuppliers = [
-    "Kisan Agro Co-op",
-    "Bharat Grains",
+    "Prairie Agro Co-op",
+    "Northern Grains Ltd",
     "GreenField Farms",
     "Coastal Fisheries",
     "Prime Meats",
@@ -236,19 +241,19 @@ export function buildSeed(): ErpData {
       arrivalDate: isoDate(addDays(t0, -int(0, 175))),
       shelfLifeDays: shelf,
       quantity: category === "Meat" ? int(80, 400) : int(500, 4000),
-      costPerKg: Math.round(cost * (0.9 + r() * 0.2)),
+      costPerKg: usd(cost * (0.9 + r() * 0.2)),
     });
   }
   imports.sort((a, b) => b.arrivalDate.localeCompare(a.arrivalDate));
 
   const dests = [
-    "Delhi",
-    "Mumbai",
-    "Kolkata",
+    "Seattle, USA",
+    "Chicago, USA",
+    "New York, USA",
     "Dubai, UAE",
-    "Dhaka, Bangladesh",
-    "Kathmandu, Nepal",
-    "Chennai",
+    "London, UK",
+    "Mexico City, Mexico",
+    "Kingston, Jamaica",
   ];
   const exports: RawExport[] = [];
   for (let i = 0; i < 28; i++) {
@@ -269,10 +274,10 @@ export function buildSeed(): ErpData {
         "Hotel Supplies Co",
         "Al Noor Trading",
       ]),
-      carrier: pick(["Blue Dart Cargo", "VRL Logistics", "Gati", "Maersk"]),
-      vehicleNo: `MH-${int(10, 50)}-${String.fromCharCode(65 + int(0, 25))}${String.fromCharCode(65 + int(0, 25))}-${int(1000, 9999)}`,
+      carrier: pick(["Purolator Freight", "Day & Ross", "Manitoulin Transport", "Maersk"]),
+      vehicleNo: `ON ${String.fromCharCode(65 + (int(10, 50) % 26))}${String.fromCharCode(65 + int(0, 25))}${String.fromCharCode(65 + int(0, 25))}K ${String(int(1000, 9999)).slice(0, 3)}`,
       exportDate: isoDate(d),
-      pricePerKg: Math.round(cost * (1.15 + r() * 0.3)),
+      pricePerKg: usd(cost * (1.15 + r() * 0.3)),
       status: days < 0 ? "preparing" : days < 5 ? "shipped" : "delivered",
     });
   }
@@ -288,7 +293,7 @@ export function buildSeed(): ErpData {
       section: "raw-material",
       description: `Import: ${im.product} ${im.quantity} kg`,
       party: im.supplier,
-      amount: im.quantity * im.costPerKg,
+      amount: round2(im.quantity * im.costPerKg),
       paid: r() > 0.2,
       archived: false,
     });
@@ -301,7 +306,7 @@ export function buildSeed(): ErpData {
       section: "raw-material",
       description: `Export ${ex.shipmentNo}: ${ex.product} ${ex.quantity} kg`,
       party: ex.buyer,
-      amount: ex.quantity * ex.pricePerKg,
+      amount: round2(ex.quantity * ex.pricePerKg),
       paid: ex.status === "delivered" ? r() > 0.15 : false,
       archived: false,
     });
@@ -315,7 +320,7 @@ export function buildSeed(): ErpData {
       section: "grocery",
       description: "Grocery counter sales",
       party: "Walk-in customers",
-      amount: int(30000, 75000),
+      amount: usd(int(30000, 75000)),
       paid: true,
       archived: false,
       by: pick(["Ravi Kumar", "Anita Singh", "Mohit Verma"]),
@@ -328,7 +333,7 @@ export function buildSeed(): ErpData {
         section: pick(["grocery", "bright-idea"] as const),
         description: "Stock purchase",
         party: pick([...suppliers, ...brightSuppliers]),
-        amount: int(40000, 150000),
+        amount: usd(int(40000, 150000)),
         paid: r() > 0.25,
         archived: false,
       });
@@ -339,7 +344,7 @@ export function buildSeed(): ErpData {
         section: "bright-idea",
         description: "Bright Idea dealer sales",
         party: pick(["Raj Electricals", "Prakash Lighting", "HomeStore", "City Electric"]),
-        amount: int(30000, 120000),
+        amount: usd(int(30000, 120000)),
         paid: r() > 0.2,
         archived: false,
       });
@@ -357,7 +362,7 @@ export function buildSeed(): ErpData {
           section: "general",
           description: d,
           party: d === "Staff salaries" ? "Payroll" : "Vendor",
-          amount: a + int(-5000, 5000),
+          amount: usd(a + int(-5000, 5000)),
           paid: true,
           archived: false,
         });
@@ -379,7 +384,7 @@ export function buildSeed(): ErpData {
         section: "grocery",
         description: `Sale: ${g.name} × ${q}`,
         party: "Walk-in customer",
-        amount: q * g.sellPrice * int(3, 9),
+        amount: round2(q * g.sellPrice * int(3, 9)),
         paid: true,
         archived: false,
         by: rep,
@@ -401,18 +406,28 @@ export function buildSeed(): ErpData {
     "Imran Shaikh",
     "Deepak Yadav",
   ];
-  const cities = ["Delhi", "Mumbai", "Pune", "Indore", "Lucknow", "Ahmedabad", "Jaipur", "Ludhiana"];
+  const cities = [
+    "Mississauga, ON L5T 2N7",
+    "Brampton, ON L6T 4K3",
+    "Vaughan, ON L4K 4R1",
+    "Surrey, BC V3W 1H8",
+    "Calgary, AB T2C 4L2",
+    "Laval, QC H7L 4S5",
+    "Winnipeg, MB R2J 3T2",
+    "Edmonton, AB T6E 5V9",
+  ];
+  const AREA = ["905", "416", "647", "604", "403", "514", "204", "780"];
   const mkSupplier = (name: string, sec: Supplier["sections"]): Supplier => ({
     id: id("s"),
     name,
     contactPerson: pick(people),
-    phone: `+91 ${int(70000, 99999)} ${int(10000, 99999)}`,
+    phone: `+1 (${AREA[int(70000, 99999) % AREA.length]}) 555-${String(int(10000, 99999)).slice(-4)}`,
     email: `orders@${name
       .toLowerCase()
       .replace(/[^a-z]/g, "")
-      .slice(0, 14)}.in`,
-    address: `${int(1, 220)}, Industrial Area, ${pick(cities)}`,
-    gstin: `${int(10, 36)}AAB${String.fromCharCode(65 + int(0, 25))}${int(1000, 9999)}${String.fromCharCode(65 + int(0, 25))}1Z${int(1, 9)}`,
+      .slice(0, 14)}.ca`,
+    address: `${int(1, 220)} Industrial Pkwy, ${pick(cities)}`,
+    gstin: `${int(10, 36)}${String(int(0, 25)).padStart(2, "0")}${int(1000, 9999)}${int(0, 25) % 10} RT000${int(1, 9)}`,
     sections: sec,
     paymentTermsDays: pick([15, 30, 45]),
     notes: "",
@@ -445,7 +460,7 @@ export function buildSeed(): ErpData {
         refId: p.refId,
         name: p.name,
         qty,
-        unitPrice: Math.round(p.price * drift * (0.94 + r() * 0.1)),
+        unitPrice: round2(p.price * drift * (0.94 + r() * 0.1)),
         receivedQty: status === "received" ? qty : status === "partial" ? Math.floor(qty / 2) : 0,
       };
     });
@@ -543,7 +558,7 @@ export function buildSeed(): ErpData {
       "Morning",
       "urgent",
       "grocery",
-      "Fridge 2 not cooling properly (8°C). Moved paneer and curd to fridge 1. Technician called, coming after 4 pm.",
+      "Fridge 2 not cooling properly (8°C). Moved chicken and salmon to the cold room. Technician called, coming after 4 pm.",
       [],
     ),
     hn(
@@ -552,7 +567,7 @@ export function buildSeed(): ErpData {
       "Evening",
       "normal",
       "raw-material",
-      "Onion lot from Maharashtra unloaded, 2 bags torn — kept separately near gate 3.",
+      "Onion lot from Ontario unloaded, 2 bags torn — kept separately near gate 3.",
       ["Admin"],
     ),
     hn(
@@ -610,8 +625,8 @@ export function buildSeed(): ErpData {
   }
 
   // approval requests
-  const milk = grocery.find((g) => g.name.startsWith("Toned Milk"))!;
-  const curd = grocery.find((g) => g.name.startsWith("Curd"))!;
+  const milk = grocery.find((g) => g.name.startsWith("2% Milk"))!;
+  const curd = grocery.find((g) => g.name.startsWith("Greek Yogurt"))!;
   const fan = bright.find((b) => b.productName.startsWith("Ceiling Fan"))!;
   const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
   const approvals: ApprovalRequest[] = [
@@ -649,15 +664,15 @@ export function buildSeed(): ErpData {
       const shipment = {
         id: id("e"),
         shipmentNo: "SHP-24190",
-        product: "Onion",
+        product: "Onion, Yellow Spanish",
         category: "Vegetable" as const,
         quantity: 800,
-        destination: "Dhaka, Bangladesh",
+        destination: "Seattle, USA",
         buyer: "Al Noor Trading",
-        carrier: "VRL Logistics",
-        vehicleNo: "MH-12-KT-4471",
+        carrier: "Day & Ross",
+        vehicleNo: "ON BRKT 447",
         exportDate: isoDate(addDays(t0, 1)),
-        pricePerKg: 27,
+        pricePerKg: 0.45,
         status: "preparing" as const,
       };
       return {
@@ -666,8 +681,8 @@ export function buildSeed(): ErpData {
         requestedBy: "Ravi Kumar",
         section: "raw-material" as const,
         kind: "Export" as const,
-        summary: `SHP-24190: Onion 800 kg → Al Noor Trading, Dhaka, Bangladesh`,
-        value: 800 * 27,
+        summary: `SHP-24190: Onion 800 kg → Al Noor Trading, Seattle, USA`,
+        value: 800 * 0.45,
         action: { type: "raw-export" as const, shipment },
         status: "pending" as const,
         seenByRequester: true,
@@ -717,7 +732,7 @@ export function buildSeed(): ErpData {
     settings: {
       firmName: "Sharma Warehousing Pvt Ltd",
       ownerName: "Vikram Mehta",
-      currency: "₹",
+      currency: "$",
       expiryWarningDays: 15,
       approvalThreshold: 20,
       approveWriteOffs: true,
@@ -799,5 +814,7 @@ export function buildSeed(): ErpData {
   seedPOS(data, r);
   seedStores(data, r);
   seedSchemes(data);
+  data.salesHistory = buildSalesHistory(data);
+  ensureLoyalty(data);
   return data;
 }

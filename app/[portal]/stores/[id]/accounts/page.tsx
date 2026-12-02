@@ -157,18 +157,18 @@ export default function StoreAccounts() {
           <div className="border-b border-slate-100 px-4 py-3">
             <h2 className="font-semibold">Cash book</h2>
             <p className="text-xs text-slate-500">
-              Every rupee in and out of the store&apos;s cash, newest first.
+              Every dollar in and out of the store&apos;s cash, newest first.
             </p>
           </div>
-          <div className="max-h-[520px] overflow-auto">
+          <div className="overflow-x-auto">
             <table className="rtable min-w-full text-sm">
               <thead>
                 <tr>
-                  <th className="th">Date</th>
-                  <th className="th">What</th>
-                  <th className="th text-right">In</th>
-                  <th className="th text-right">Out</th>
-                  <th className="th text-right">Balance</th>
+                  <th className="th">Posting Date</th>
+                  <th className="th">Particulars</th>
+                  <th className="th text-right">Inward</th>
+                  <th className="th text-right">Outward</th>
+                  <th className="th text-right">Closing Balance</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -232,13 +232,13 @@ export default function StoreAccounts() {
                 value={f.bank ?? "hdfc"}
                 onChange={(e) => setF({ ...f, bank: e.target.value })}
               >
-                <option value="hdfc">HDFC Bank</option>
-                <option value="sbi">SBI</option>
+                <option value="hdfc">RBC Business Chequing</option>
+                <option value="sbi">TD Business Chequing</option>
               </select>
             </label>
           )}
           <label className="block">
-            <span className="label">Amount (₹)</span>
+            <span className="label">Amount ($)</span>
             <input
               className="input tabular-nums"
               inputMode="decimal"

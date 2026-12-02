@@ -286,6 +286,9 @@ export function postGL(d: ErpData, entries: Omit<GLEntry, "id">[]): string | nul
   return null;
 }
 
+/** after changing stored GL entries directly */
+export const invalidateGL = (d: ErpData) => glCache.delete(d);
+
 export function cancelGL(d: ErpData, voucherNo: string) {
   d.erp.gl = d.erp.gl.filter((e) => e.voucherNo !== voucherNo);
   glCache.delete(d);
@@ -444,7 +447,7 @@ export function moveStock(d: ErpData, m: StockMove): string | null {
     const g = d.grocery.find((x) => x.id === it.refId)!;
     if (m.warehouse === WH.groceryShelf) g.shelfQty += m.qty;
     else g.storeQty += m.qty;
-    if (m.qty > 0) g.costPrice = Math.round(it.valuationRate);
+    if (m.qty > 0) g.costPrice = round2(it.valuationRate);
   } else if (it.section === "bright-idea") {
     d.bright.find((x) => x.id === it.refId)!.quantity += m.qty;
   } else if (m.qty > 0) {

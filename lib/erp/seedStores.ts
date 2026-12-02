@@ -1,30 +1,32 @@
-// eight stores in Delhi NCR, supplied from the warehouse, with a few weeks of history
+// eight stores across Canada, supplied from the warehouse, with a few weeks of history
 import type { ErpData, User } from "../types";
 import type { Row } from "./types";
 import { addDays, isoDate, today } from "../utils";
 import { DOCTYPES, newRec, saveRec, submitRec } from "./doctypes";
 import { WH, getRec, legacyQty, recs } from "./ledger";
 import { posItems } from "./pos";
+import { POINTS_ACCOUNT, POINTS_MODE, loyaltySettings, redeemLimit } from "./loyalty";
 import { approve, dispatch, pack, receive, reject, requestStock, storeStock, transferById } from "./stores";
 import { cashInHand, postStoreCount, receiveBack, sendBack, storeCashEntry, writeOff } from "./storeOps";
 
 const STORES: [string, string, string, string][] = [
-  ["Connaught Place", "New Delhi", "Neha Gupta", "N-14, Inner Circle, Connaught Place"],
-  ["Karol Bagh", "New Delhi", "Rohit Bansal", "8/22 Ajmal Khan Road, Karol Bagh"],
-  ["Lajpat Nagar", "New Delhi", "Priya Nair", "C-31 Central Market, Lajpat Nagar II"],
-  ["Dwarka", "New Delhi", "Sameer Khan", "Shop 12, Sector 10 Market, Dwarka"],
-  ["Rohini", "New Delhi", "Kavya Reddy", "D-7 District Centre, Rohini Sector 10"],
-  ["Noida Sector 18", "Noida", "Aman Chopra", "K-4 Atta Market, Sector 18, Noida"],
-  ["Gurugram", "Gurugram", "Divya Menon", "SCO 41, Sector 29, Gurugram"],
-  ["Saket", "New Delhi", "Karan Sethi", "A-9 Saket District Centre"],
+  ["Downtown Toronto", "Toronto, ON", "Neha Gupta", "220 Yonge St, Toronto, ON M5B 2H1"],
+  ["Vancouver Kitsilano", "Vancouver, BC", "Rohit Bansal", "2150 W 4th Ave, Vancouver, BC V6K 1N6"],
+  ["Montreal Plateau", "Montreal, QC", "Priya Nair", "4325 Rue Saint-Denis, Montreal, QC H2J 2K9"],
+  ["Calgary Beltline", "Calgary, AB", "Sameer Khan", "1101 17 Ave SW, Calgary, AB T2T 0B4"],
+  ["Ottawa ByWard Market", "Ottawa, ON", "Kavya Reddy", "55 ByWard Market Sq, Ottawa, ON K1N 9C3"],
+  ["Edmonton Whyte Ave", "Edmonton, AB", "Aman Chopra", "10330 82 Ave NW, Edmonton, AB T6E 1Z8"],
+  ["Winnipeg Exchange", "Winnipeg, MB", "Divya Menon", "123 Bannatyne Ave, Winnipeg, MB R3B 0R3"],
+  ["Halifax Waterfront", "Halifax, NS", "Karan Sethi", "1869 Upper Water St, Halifax, NS B3J 1S9"],
 ];
+const AREA_CODES = ["416", "604", "514", "403", "613", "780", "204", "902"];
 
-const VEHICLES = ["DL 1LC 4521", "DL 3CB 7710", "HR 55 AK 2093", "UP 16 BT 6604"];
+const VEHICLES = ["ON BXTR 482", "ON CKLM 117", "AB BRT 4093", "BC LK7 66P"];
 const DRIVERS: [string, string][] = [
-  ["Ramesh Yadav", "98110 22451"],
-  ["Sunil Kumar", "98734 11820"],
-  ["Mukesh Tiwari", "99580 64102"],
-  ["Imran Ali", "98999 30217"],
+  ["Ramesh Yadav", "416-555-0142"],
+  ["Sunil Kumar", "416-555-0187"],
+  ["Mukesh Tiwari", "647-555-0119"],
+  ["Imran Ali", "905-555-0163"],
 ];
 
 export function seedStores(d: ErpData, rnd: () => number) {
@@ -86,7 +88,7 @@ export function seedStores(d: ErpData, rnd: () => number) {
       storeName,
       city,
       address,
-      phone: `011-4${int(100, 999)} ${int(1000, 9999)}`,
+      phone: `(${AREA_CODES[i]}) ${int(100, 999)}-${int(1000, 9999)}`,
       manager,
       warehouse: wh,
       deliveryDays: i >= 5 ? 2 : 1,
@@ -117,7 +119,7 @@ export function seedStores(d: ErpData, rnd: () => number) {
       role: "store",
       active: true,
       sections: ["grocery", "bright-idea", "raw-material"],
-      monthlySalesTarget: 250000,
+      monthlySalesTarget: 2500,
       weeklyTaskTarget: 0,
       storeId: id,
     };
@@ -268,7 +270,7 @@ export function seedStores(d: ErpData, rnd: () => number) {
     const sid = st.id;
     const deposit = (n: number) => {
       const cash = cashInHand(d, st, day(n));
-      if (cash > 2000)
+      if (cash > 40)
         ok(
           storeCashEntry(
             d,
@@ -276,7 +278,7 @@ export function seedStores(d: ErpData, rnd: () => number) {
             sid,
             {
               kind: "Deposit",
-              amount: Math.floor((cash * 0.7) / 100) * 100,
+              amount: Math.floor((cash * 0.7) / 10) * 10,
               bank: "hdfc",
               reference: `DEP${int(10000, 99999)}`,
             },
@@ -293,7 +295,7 @@ export function seedStores(d: ErpData, rnd: () => number) {
         sid,
         {
           kind: "Expense",
-          amount: int(3, 9) * 100,
+          amount: int(3, 9) * 2,
           category: "Tea & staff welfare",
           note: "Week's tea and water",
         },
@@ -307,7 +309,12 @@ export function seedStores(d: ErpData, rnd: () => number) {
         d,
         mgr,
         sid,
-        { kind: "Expense", amount: int(2, 5) * 100, category: "Cleaning & supplies", note: "Phenyl, brooms" },
+        {
+          kind: "Expense",
+          amount: int(2, 5) * 3,
+          category: "Cleaning & supplies",
+          note: "Mop heads, cleaner",
+        },
         at(2, 11),
       ),
       "expense",
@@ -315,7 +322,7 @@ export function seedStores(d: ErpData, rnd: () => number) {
     deposit(2);
     if (s % 2 === 0) {
       const cash = cashInHand(d, st, day(1));
-      const bill = Math.min(int(18, 35) * 100, Math.floor((cash * 0.8) / 100) * 100);
+      const bill = Math.min(int(30, 58), Math.floor(cash * 0.8));
       if (bill > 0)
         ok(
           storeCashEntry(
@@ -326,7 +333,7 @@ export function seedStores(d: ErpData, rnd: () => number) {
               kind: "Expense",
               amount: bill,
               category: "Electricity",
-              reference: `BSES-${int(100000, 999999)}`,
+              reference: `HYD-${int(100000, 999999)}`,
             },
             at(1, 16),
           ),
@@ -374,7 +381,7 @@ export function seedStores(d: ErpData, rnd: () => number) {
         managers[s],
         storeList[s].id,
         items.map((z) => ({ itemCode: z.code, qty: z.uom === "Kg" || z.uom === "kg" ? 5 : 1 })),
-        { reason: "Slow seller, not moving", vehicleNo: "DL 1LC 4521" },
+        { reason: "Slow seller, not moving", vehicleNo: "ON BXTR 482" },
         at(n, 17),
       );
       if (ok(res, "send back") && receive && "name" in res)
@@ -384,24 +391,24 @@ export function seedStores(d: ErpData, rnd: () => number) {
     back(5, 0, false);
   }
 
-  // a slow Bright Idea line: the Diwali order takes every last one
+  // a slow Bright Idea line: the holiday order takes every last one
   const ghee = recs(d, "item")
     .filter((x) => x.section === "bright-idea" && !x.hasSerial && legacyQty(d, x, WH.bright) > 0)
     .sort((a, b) => legacyQty(d, a, WH.bright) - legacyQty(d, b, WH.bright))[0];
   const lastGhee = ghee ? legacyQty(d, ghee, WH.bright) : 0;
   flow(0, 1, "In transit", {
     priority: "Urgent",
-    notes: "Diwali stock-up",
+    notes: "Holiday stock-up",
     extra: lastGhee > 0 ? [{ itemCode: ghee.name, qty: lastGhee }] : [],
   });
   flow(5, 2, "In transit");
   flow(1, 0, "Packed");
   flow(2, 0, "Approved");
-  // Dwarka wants more rice than the warehouse has
+  // Calgary Beltline wants more rice than the warehouse has
   const rice = recs(d, "item").find((x) => /basmati/i.test(x.itemName))!;
   flow(3, 0, "Requested", {
     priority: "Urgent",
-    notes: "Out of rice and atta",
+    notes: "Out of rice and flour",
     extra: [{ itemCode: rice.name, qty: legacyQty(d, rice, WH.groceryStore) + 200 }],
   });
   flow(4, 0, "Requested");
@@ -441,7 +448,7 @@ export function posShift(
       postingDate: day(n),
       balances: prof.payments.map((p: Row) => ({
         mode: p.mode,
-        openingAmount: p.mode === "Cash" ? 1500 : 0,
+        openingAmount: p.mode === "Cash" ? 200 : 0,
       })),
     }),
   );
@@ -474,8 +481,30 @@ export function posShift(
     const total = r.roundedTotal;
     r.payments =
       int(0, 9) < 5
-        ? [{ mode: "Cash", account: prof.payments[0].account, amount: Math.ceil(total / 50) * 50 }]
+        ? [{ mode: "Cash", account: prof.payments[0].account, amount: Math.ceil(total / 5) * 5 }]
         : [{ mode: int(0, 4) ? "UPI" : "Card", account: "hdfc", amount: total }];
+    // loyalty members (once there are some): about 2 in 5 bills, and now and then they pay part with points
+    const members = (d.loyalty?.members ?? []).filter(
+      (m) => m.joinedOn <= day(n) && (!prof.storeId || !m.storeId || m.storeId === prof.storeId),
+    );
+    if (members.length && int(0, 9) < 4) {
+      const m = pick(members);
+      r.loyaltyMember = m.id;
+      const lim = redeemLimit(d, m.id, total);
+      if (lim.points && int(0, 9) < 4) {
+        const pts = Math.max(loyaltySettings(d).minRedeem, Math.floor(lim.points * (0.5 + int(0, 5) / 10)));
+        const value = Math.round(Math.min(lim.points, pts) * loyaltySettings(d).pointValue * 100) / 100;
+        r.payments = [
+          {
+            mode: POINTS_MODE,
+            account: POINTS_ACCOUNT,
+            amount: value,
+            reference: `${Math.min(lim.points, pts)} pts`,
+          },
+          { mode: "Card", account: "hdfc", amount: Math.round((total - value) * 100) / 100 },
+        ];
+      }
+    }
     run("pos-invoice", r);
   }
   if (!close) return;

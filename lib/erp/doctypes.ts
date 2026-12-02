@@ -24,6 +24,7 @@ import {
   totalItemQty,
   warehousesFor,
 } from "./ledger";
+import { checkPointsPayment, pointsAfterBill } from "./loyalty";
 import { creditBlock } from "./credit";
 import { FY_LABEL, FY_START } from "./seed";
 
@@ -332,7 +333,7 @@ function budgetCheck(d: ErpData, rows: Row[]): string | null {
         costCenter: b.costCenter === CC.general ? "all" : b.costCenter,
       });
       if (spent + add > line.amount)
-        return `Budget exceeded for ${line.account} (${b.name}): limit ₹${line.amount.toLocaleString("en-IN")}`;
+        return `Budget exceeded for ${line.account} (${b.name}): limit $${line.amount.toLocaleString("en-CA")}`;
     }
   }
   return null;
@@ -396,9 +397,9 @@ const SALES_INVOICE: DocType = {
   tables: [{ key: "rows", label: "Items", fields: tradeRowFields(true) }],
   list: [
     { key: "customer", label: "Customer" },
-    { key: "postingDate", label: "Date", date: true },
-    { key: "dueDate", label: "Due", date: true },
-    { key: "grandTotal", label: "Grand total", money: true },
+    { key: "postingDate", label: "Posting Date", date: true },
+    { key: "dueDate", label: "Due Date", date: true },
+    { key: "grandTotal", label: "Grand Total", money: true },
   ],
   defaults: (d, u) => ({
     postingDate: today_(),
@@ -539,9 +540,9 @@ const DELIVERY_NOTE: DocType = {
   tables: [{ key: "rows", label: "Items", fields: tradeRowFields(true) }],
   list: [
     { key: "customer", label: "Customer" },
-    { key: "postingDate", label: "Date", date: true },
-    { key: "totalQty", label: "Qty" },
-    { key: "grandTotal", label: "Value", money: true },
+    { key: "postingDate", label: "Posting Date", date: true },
+    { key: "totalQty", label: "Quantity" },
+    { key: "grandTotal", label: "Value ($)", money: true },
   ],
   defaults: (d, u) => ({
     postingDate: today_(),
@@ -649,9 +650,9 @@ const QUOTATION: DocType = {
   tables: [{ key: "rows", label: "Items", fields: tradeRowFields(false, false) }],
   list: [
     { key: "customer", label: "Customer" },
-    { key: "postingDate", label: "Date", date: true },
-    { key: "validTill", label: "Valid till", date: true },
-    { key: "grandTotal", label: "Grand total", money: true },
+    { key: "postingDate", label: "Posting Date", date: true },
+    { key: "validTill", label: "Valid Until", date: true },
+    { key: "grandTotal", label: "Grand Total", money: true },
   ],
   defaults: (d, u) => ({
     postingDate: today_(),
@@ -749,10 +750,10 @@ const PAYMENT_ENTRY: DocType = {
     },
   ],
   list: [
-    { key: "paymentType", label: "Type" },
-    { key: "party", label: "Party" },
-    { key: "postingDate", label: "Date", date: true },
-    { key: "amount", label: "Amount", money: true },
+    { key: "paymentType", label: "Transaction Type" },
+    { key: "party", label: "Counterparty" },
+    { key: "postingDate", label: "Posting Date", date: true },
+    { key: "amount", label: "Net Amount", money: true },
   ],
   defaults: (d, u) => ({
     paymentType: "Receive",
@@ -900,10 +901,10 @@ const JOURNAL_ENTRY: DocType = {
     },
   ],
   list: [
-    { key: "entryType", label: "Type" },
-    { key: "postingDate", label: "Date", date: true },
-    { key: "remark", label: "Remark" },
-    { key: "totalDebit", label: "Amount", money: true },
+    { key: "entryType", label: "Transaction Type" },
+    { key: "postingDate", label: "Posting Date", date: true },
+    { key: "remark", label: "Remarks" },
+    { key: "totalDebit", label: "Net Amount", money: true },
   ],
   defaults: (d, u) => ({
     entryType: "Journal Entry",
@@ -935,7 +936,7 @@ const JOURNAL_ENTRY: DocType = {
       if (row.debit && row.credit) return `Row ${i + 1}: use either debit or credit`;
     }
     if (Math.abs(r.difference) > 0.05)
-      return `Debit and credit differ by ₹${r.difference.toLocaleString("en-IN")}`;
+      return `Debit and credit differ by $${r.difference.toLocaleString("en-CA")}`;
     return null;
   },
   onSubmit: (d, r) => {
@@ -1015,10 +1016,10 @@ const STOCK_ENTRY: DocType = {
     },
   ],
   list: [
-    { key: "purpose", label: "Purpose" },
-    { key: "postingDate", label: "Date", date: true },
-    { key: "totalQty", label: "Qty" },
-    { key: "totalValue", label: "Value", money: true },
+    { key: "purpose", label: "Entry Purpose" },
+    { key: "postingDate", label: "Posting Date", date: true },
+    { key: "totalQty", label: "Quantity" },
+    { key: "totalValue", label: "Value ($)", money: true },
   ],
   defaults: (d, u) => ({ purpose: "Material Transfer", postingDate: today_(), ...owner(u) }),
   compute: (d, r) => {
@@ -1221,10 +1222,10 @@ const STOCK_RECO: DocType = {
     },
   ],
   list: [
-    { key: "purpose", label: "Purpose" },
-    { key: "postingDate", label: "Date", date: true },
-    { key: "rowsCount", label: "Items" },
-    { key: "totalDiff", label: "Value change", money: true },
+    { key: "purpose", label: "Entry Purpose" },
+    { key: "postingDate", label: "Posting Date", date: true },
+    { key: "rowsCount", label: "Line Items" },
+    { key: "totalDiff", label: "Value Adjustment", money: true },
   ],
   defaults: (d, u) => ({ purpose: "Stock Reconciliation", postingDate: today_(), ...owner(u) }),
   compute: (d, r) => {
@@ -1362,10 +1363,10 @@ const PICK_LIST: DocType = {
     },
   ],
   list: [
-    { key: "purpose", label: "Purpose" },
+    { key: "purpose", label: "Entry Purpose" },
     { key: "against", label: "Against" },
-    { key: "assignedTo", label: "Picker" },
-    { key: "postingDate", label: "Date", date: true },
+    { key: "assignedTo", label: "Picked By" },
+    { key: "postingDate", label: "Posting Date", date: true },
   ],
   defaults: (d, u) => ({ purpose: "Delivery", postingDate: today_(), assignedTo: u.name, ...owner(u) }),
   compute: (d, r) => {
@@ -1440,10 +1441,10 @@ const PACKING_SLIP: DocType = {
     },
   ],
   list: [
-    { key: "deliveryNote", label: "Delivery note" },
+    { key: "deliveryNote", label: "Delivery Note" },
     { key: "cases", label: "Cases" },
-    { key: "netWeight", label: "Net kg" },
-    { key: "grossWeight", label: "Gross kg" },
+    { key: "netWeight", label: "Net Weight (kg)" },
+    { key: "grossWeight", label: "Gross Weight (kg)" },
   ],
   defaults: (d, u) => ({ fromCase: 1, toCase: 1, packageWeight: 0.8, ...owner(u) }),
   compute: (d, r) => {
@@ -1497,10 +1498,10 @@ const MATERIAL_REQUEST: DocType = {
     },
   ],
   list: [
-    { key: "requestType", label: "Type" },
-    { key: "scheduleDate", label: "Required by", date: true },
-    { key: "totalQty", label: "Qty" },
-    { key: "createdBy", label: "Requested by" },
+    { key: "requestType", label: "Transaction Type" },
+    { key: "scheduleDate", label: "Required By", date: true },
+    { key: "totalQty", label: "Quantity" },
+    { key: "createdBy", label: "Requested By" },
   ],
   defaults: (d, u) => ({
     requestType: "Purchase",
@@ -1593,10 +1594,10 @@ const SUPPLIER_QUOTATION: DocType = {
   ],
   tables: [{ key: "rows", label: "Items", fields: tradeRowFields(false, false) }],
   list: [
-    { key: "supplier", label: "Supplier" },
-    { key: "postingDate", label: "Date", date: true },
-    { key: "validTill", label: "Valid till", date: true },
-    { key: "grandTotal", label: "Grand total", money: true },
+    { key: "supplier", label: "Vendor" },
+    { key: "postingDate", label: "Posting Date", date: true },
+    { key: "validTill", label: "Valid Until", date: true },
+    { key: "grandTotal", label: "Grand Total", money: true },
   ],
   defaults: (d, u) => ({
     postingDate: today_(),
@@ -1650,10 +1651,10 @@ const PURCHASE_RECEIPT: DocType = {
   ],
   tables: [{ key: "rows", label: "Items", fields: tradeRowFields(true) }],
   list: [
-    { key: "supplier", label: "Supplier" },
-    { key: "postingDate", label: "Date", date: true },
-    { key: "purchaseOrder", label: "PO" },
-    { key: "grandTotal", label: "Grand total", money: true },
+    { key: "supplier", label: "Vendor" },
+    { key: "postingDate", label: "Posting Date", date: true },
+    { key: "purchaseOrder", label: "PO Number" },
+    { key: "grandTotal", label: "Grand Total", money: true },
   ],
   defaults: (d, u) => ({ postingDate: today_(), taxTemplate: "Input GST 5%", ...owner(u) }),
   compute: computeTrade,
@@ -1830,7 +1831,7 @@ const LANDED_COST: DocType = {
     },
   ],
   list: [
-    { key: "postingDate", label: "Date", date: true },
+    { key: "postingDate", label: "Posting Date", date: true },
     { key: "receiptNames", label: "Receipts" },
     { key: "totalCharges", label: "Charges", money: true },
   ],
@@ -1967,10 +1968,10 @@ const ITEM: DocType = {
     f("description", "Description", "textarea", { wide: true }),
   ],
   list: [
-    { key: "itemName", label: "Item name" },
+    { key: "itemName", label: "Item Description" },
     { key: "itemGroup", label: "Group" },
-    { key: "uom", label: "Unit" },
-    { key: "standardRate", label: "Selling rate", money: true },
+    { key: "uom", label: "UoM" },
+    { key: "standardRate", label: "Selling Rate", money: true },
   ],
   defaults: () => ({
     section: "grocery",
@@ -2068,8 +2069,8 @@ const ITEM_GROUP: DocType = {
     f("taxRate", "Default GST %", "number"),
   ],
   list: [
-    { key: "parent", label: "Parent" },
-    { key: "taxRate", label: "GST %" },
+    { key: "parent", label: "Parent Group" },
+    { key: "taxRate", label: "GST Rate %" },
   ],
   defaults: () => ({ parent: "All Item Groups", isGroup: false }),
   view: ["admin", "rep"],
@@ -2087,7 +2088,7 @@ const PRICE_LIST: DocType = {
   fields: [
     f("name", "Price list name", "text", { required: true }),
     f("priceListType", "Type", "select", { options: ["Selling", "Buying"] }),
-    f("currency", "Currency", "select", { options: ["INR", "USD", "AED"] }),
+    f("currency", "Currency", "select", { options: ["CAD", "USD", "INR"] }),
     f("enabled", "Enabled", "check"),
   ],
   tables: [
@@ -2102,11 +2103,11 @@ const PRICE_LIST: DocType = {
     },
   ],
   list: [
-    { key: "priceListType", label: "Type" },
+    { key: "priceListType", label: "Transaction Type" },
     { key: "currency", label: "Currency" },
-    { key: "count", label: "Items" },
+    { key: "count", label: "Line Items" },
   ],
-  defaults: () => ({ priceListType: "Selling", currency: "INR", enabled: true, rows: [] }),
+  defaults: () => ({ priceListType: "Selling", currency: "CAD", enabled: true, rows: [] }),
   compute: (d, r) => {
     for (const row of r.rows ?? []) {
       row.rate = Number(row.rate) || 0;
@@ -2141,8 +2142,8 @@ const CUSTOMER: DocType = {
   list: [
     { key: "customerGroup", label: "Group" },
     { key: "territory", label: "Territory" },
-    { key: "phone", label: "Phone" },
-    { key: "creditLimit", label: "Credit limit", money: true },
+    { key: "phone", label: "Contact No." },
+    { key: "creditLimit", label: "Credit Limit", money: true },
   ],
   defaults: () => ({ customerGroup: "Retail", territory: "Local", creditLimit: 0, paymentTermsDays: 30 }),
   view: ["admin", "rep", "executive"],
@@ -2167,7 +2168,7 @@ const WAREHOUSE: DocType = {
   ],
   list: [
     { key: "warehouseName", label: "Name" },
-    { key: "section", label: "Section" },
+    { key: "section", label: "Business Unit" },
     { key: "address", label: "Address" },
   ],
   view: ["admin", "rep"],
@@ -2188,7 +2189,7 @@ const COST_CENTER: DocType = {
     f("parent", "Parent", "text"),
     f("isGroup", "Group", "check"),
   ],
-  list: [{ key: "parent", label: "Parent" }],
+  list: [{ key: "parent", label: "Parent Group" }],
   view: ["admin"],
   edit: ["admin"],
 };
@@ -2217,7 +2218,7 @@ const TAX_TEMPLATE: DocType = {
     },
   ],
   list: [
-    { key: "templateType", label: "Used on" },
+    { key: "templateType", label: "Applied On" },
     { key: "totalRate", label: "Total %" },
   ],
   compute: (d, r) => {
@@ -2241,14 +2242,14 @@ const BANK_ACCOUNT: DocType = {
     f("name", "Account title", "text", { required: true }),
     f("bank", "Bank", "text"),
     f("accountNo", "Account no.", "text"),
-    f("ifsc", "IFSC", "text"),
+    f("ifsc", "Transit / institution no.", "text"),
     f("account", "Ledger account", "link", { link: "bank-gl" }),
     f("isDefault", "Default account", "check"),
   ],
   list: [
     { key: "bank", label: "Bank" },
-    { key: "accountNo", label: "Account no." },
-    { key: "ifsc", label: "IFSC" },
+    { key: "accountNo", label: "Account No." },
+    { key: "ifsc", label: "Transit No." },
   ],
   view: ["admin"],
   edit: ["admin"],
@@ -2279,10 +2280,10 @@ const BUDGET: DocType = {
     },
   ],
   list: [
-    { key: "costCenter", label: "Cost center" },
-    { key: "fiscalYear", label: "Year" },
-    { key: "action", label: "If exceeded" },
-    { key: "total", label: "Total", money: true },
+    { key: "costCenter", label: "Cost Centre" },
+    { key: "fiscalYear", label: "Fiscal Year" },
+    { key: "action", label: "Action if Exceeded" },
+    { key: "total", label: "Grand Total", money: true },
   ],
   defaults: () => ({ fiscalYear: FY_LABEL, action: "Warn", costCenter: CC.general, rows: [] }),
   compute: (d, r) => {
@@ -2314,10 +2315,10 @@ const SERIAL_NO: DocType = {
     f("warrantyExpiry", "Warranty until", "date"),
   ],
   list: [
-    { key: "itemCode", label: "Item" },
+    { key: "itemCode", label: "SKU / Item" },
     { key: "status", label: "Status" },
     { key: "warehouse", label: "Warehouse" },
-    { key: "warrantyExpiry", label: "Warranty until", date: true },
+    { key: "warrantyExpiry", label: "Warranty Expiry", date: true },
   ],
   view: ["admin", "rep"],
   edit: ["admin"],
@@ -2339,9 +2340,9 @@ const BATCH: DocType = {
     f("supplier", "Supplier", "text"),
   ],
   list: [
-    { key: "itemCode", label: "Item" },
-    { key: "mfgDate", label: "Arrived", date: true },
-    { key: "expiryDate", label: "Expires", date: true },
+    { key: "itemCode", label: "SKU / Item" },
+    { key: "mfgDate", label: "Arrival Date", date: true },
+    { key: "expiryDate", label: "Expiry Date", date: true },
   ],
   view: ["admin", "rep"],
   edit: ["admin"],
@@ -2366,13 +2367,13 @@ const BANK_TRANSACTION: DocType = {
     f("matchedVoucher", "Matched with", "readonly"),
   ],
   list: [
-    { key: "date", label: "Date", date: true },
+    { key: "date", label: "Posting Date", date: true },
     { key: "description", label: "Description" },
     { key: "deposit", label: "Deposit", money: true },
     { key: "withdrawal", label: "Withdrawal", money: true },
-    { key: "matchedVoucher", label: "Matched" },
+    { key: "matchedVoucher", label: "Reconciled" },
   ],
-  defaults: () => ({ date: today_(), deposit: 0, withdrawal: 0, bankAccount: "HDFC Current 50200012345" }),
+  defaults: () => ({ date: today_(), deposit: 0, withdrawal: 0, bankAccount: "RBC Chequing 1002-5012345" }),
   view: ["admin"],
   edit: ["admin"],
 };
@@ -2436,7 +2437,7 @@ function computePOS(d: ErpData, r: Rec) {
         { account: "out-sgst", description: `SGST ${rate / 2}%`, rate: rate / 2, amount: round2(amt - half) },
       ];
     });
-  r.roundedTotal = Math.round(r.grandTotal);
+  r.roundedTotal = round2(r.grandTotal);
   r.roundingAdjustment = round2(r.roundedTotal - r.grandTotal);
   for (const p of r.payments) p.amount = round2(Number(p.amount) || 0);
   r.paidAmount = round2(r.payments.reduce((s: number, p: Row) => s + p.amount, 0));
@@ -2460,6 +2461,8 @@ function validatePOS(d: ErpData, r: Rec): string | null {
   if (!r.customer) return "Pick a customer";
   const prof = getRec(d, "pos-profile", r.posProfile);
   if (!prof) return "Pick a POS profile";
+  const pe = checkPointsPayment(d, r);
+  if (pe) return pe;
   if (r.paidAmount - r.changeAmount > r.roundedTotal + 0.001) {
     const cash = r.payments.filter(isCash).reduce((s: number, p: Row) => s + p.amount, 0);
     if (!cash) return "Only cash can be given back as change";
@@ -2476,10 +2479,10 @@ function validatePOS(d: ErpData, r: Rec): string | null {
       const left = sold - (back.get(row.itemCode) ?? 0);
       if (row.qty > left) return `${row.itemName ?? row.itemCode}: only ${left} can still be returned`;
     }
-    if (r.outstandingAmount > 0.001) return `Refund the full ₹${r.roundedTotal.toLocaleString("en-IN")}`;
+    if (r.outstandingAmount > 0.001) return `Refund the full $${r.roundedTotal.toLocaleString("en-CA")}`;
   } else if (r.outstandingAmount > 0.001) {
     if (r.customer === "Walk-in Customer" || !prof.allowCredit || !getRec(d, "customer", r.customer))
-      return `Collect the full ₹${r.roundedTotal.toLocaleString("en-IN")} (₹${r.outstandingAmount.toLocaleString("en-IN")} still due)`;
+      return `Collect the full $${r.roundedTotal.toLocaleString("en-CA")} ($${r.outstandingAmount.toLocaleString("en-CA")} still due)`;
   }
   return null;
 }
@@ -2537,6 +2540,9 @@ const POS_INVOICE: DocType = {
     f("openingEntry", "Shift", "readonly"),
     f("additionalDiscountPct", "Bill discount %", "number"),
     f("returnAgainst", "Return against", "readonly", { hidden: (r) => !r.isReturn }),
+    f("loyaltyMemberName", "Loyalty member", "readonly", { hidden: (r) => !r.loyaltyMember }),
+    f("pointsEarned", "Points earned", "readonly", { hidden: (r) => !r.loyaltyMember }),
+    f("pointsRedeemed", "Points used", "readonly", { hidden: (r) => !r.loyaltyMember }),
     f("remarks", "Remarks", "textarea", { wide: true }),
   ],
   tables: [
@@ -2569,8 +2575,8 @@ const POS_INVOICE: DocType = {
   list: [
     { key: "customer", label: "Customer" },
     { key: "cashier", label: "Cashier" },
-    { key: "postingDate", label: "Date", date: true },
-    { key: "roundedTotal", label: "Total", money: true },
+    { key: "postingDate", label: "Posting Date", date: true },
+    { key: "roundedTotal", label: "Grand Total", money: true },
   ],
   defaults: (d, u) => {
     const prof = recs(d, "pos-profile").find((p) => !p.disabled);
@@ -2642,6 +2648,7 @@ const POS_INVOICE: DocType = {
       by: r.cashier,
       docRef: r.name,
     });
+    pointsAfterBill(d, r, r.cashier);
     return null;
   },
   onCancel: (d, r) => {
@@ -2654,6 +2661,7 @@ const POS_INVOICE: DocType = {
     if (e) return e;
     cancelGL(d, r.name);
     d.transactions = d.transactions.filter((t) => t.docRef !== r.name);
+    if (d.loyalty) d.loyalty.txns = d.loyalty.txns.filter((t) => t.billNo !== r.name);
     return null;
   },
   status: (d, r) => {
@@ -2705,10 +2713,10 @@ const POS_PROFILE: DocType = {
     },
   ],
   list: [
-    { key: "section", label: "Shop" },
+    { key: "section", label: "Outlet" },
     { key: "warehouse", label: "Warehouse" },
-    { key: "priceList", label: "Price list" },
-    { key: "maxDiscount", label: "Max disc %" },
+    { key: "priceList", label: "Price List" },
+    { key: "maxDiscount", label: "Max Discount %" },
   ],
   defaults: () => ({
     section: "grocery",
@@ -2824,8 +2832,8 @@ const POS_OPENING: DocType = {
   ],
   list: [
     { key: "cashier", label: "Cashier" },
-    { key: "posProfile", label: "Counter" },
-    { key: "postingDate", label: "Date", date: true },
+    { key: "posProfile", label: "POS Counter" },
+    { key: "postingDate", label: "Posting Date", date: true },
   ],
   defaults: (d, u) => ({
     cashier: u.name,
@@ -2912,9 +2920,9 @@ const POS_CLOSING: DocType = {
   ],
   list: [
     { key: "cashier", label: "Cashier" },
-    { key: "posProfile", label: "Counter" },
-    { key: "postingDate", label: "Date", date: true },
-    { key: "grandTotal", label: "Takings", money: true },
+    { key: "posProfile", label: "POS Counter" },
+    { key: "postingDate", label: "Posting Date", date: true },
+    { key: "grandTotal", label: "Gross Collections", money: true },
   ],
   defaults: () => ({ postingDate: today_(), payments: [] }),
   compute: (d, r) => {
@@ -3038,7 +3046,7 @@ const STORE: DocType = {
   list: [
     { key: "storeName", label: "Store" },
     { key: "city", label: "Area" },
-    { key: "manager", label: "Manager" },
+    { key: "manager", label: "Store Manager" },
     { key: "warehouse", label: "Location" },
   ],
   defaults: () => ({ deliveryDays: 1, disabled: false }),
@@ -3167,9 +3175,9 @@ const STORE_TRANSFER: DocType = {
   ],
   list: [
     { key: "storeName", label: "Store" },
-    { key: "stage", label: "Stage" },
-    { key: "postingDate", label: "Date", date: true },
-    { key: "totalValue", label: "Value", money: true },
+    { key: "stage", label: "Pipeline Stage" },
+    { key: "postingDate", label: "Posting Date", date: true },
+    { key: "totalValue", label: "Value ($)", money: true },
   ],
   defaults: (d, u) => ({
     postingDate: today_(),
@@ -3396,13 +3404,13 @@ const SCHEME: DocType = {
   module: "Selling",
   submittable: false,
   description:
-    "Offers applied by themselves at every POS counter: % off, ₹ off, buy X get Y free, bill slabs and happy hours.",
+    "Offers applied by themselves at every POS counter: % off, $ off, buy X get Y free, bill slabs and happy hours.",
   title: (r) => r.name,
   fields: [
     f("name", "Scheme name", "text", { required: true, wide: true }),
     f("active", "Switched on", "check"),
     f("kind", "Type of offer", "select", {
-      options: ["% off", "₹ off per unit", "Buy X get Y free", "% off the bill above"],
+      options: ["% off", "$ off per unit", "Buy X get Y free", "% off the bill above"],
     }),
     f("appliesTo", "Applies to", "select", {
       options: ["All items", "Section", "Item group", "Item"],
@@ -3420,20 +3428,20 @@ const SCHEME: DocType = {
       link: "item",
       hidden: (r) => r.appliesTo !== "Item" || r.kind === "% off the bill above",
     }),
-    f("value", "Discount (% or ₹)", "number", { hidden: (r) => r.kind === "Buy X get Y free" }),
+    f("value", "Discount (% or $)", "number", { hidden: (r) => r.kind === "Buy X get Y free" }),
     f("buyQty", "Buy (X)", "number", { hidden: (r) => r.kind !== "Buy X get Y free" }),
     f("freeQty", "Get free (Y)", "number", { hidden: (r) => r.kind !== "Buy X get Y free" }),
-    f("minBill", "Bill above (₹)", "currency", { hidden: (r) => r.kind !== "% off the bill above" }),
+    f("minBill", "Bill above ($)", "currency", { hidden: (r) => r.kind !== "% off the bill above" }),
     f("validFrom", "From date", "date"),
     f("validTo", "To date", "date"),
     f("fromTime", "Happy hours from (HH:MM)", "text"),
     f("toTime", "Happy hours to (HH:MM)", "text"),
   ],
   list: [
-    { key: "kind", label: "Offer" },
+    { key: "kind", label: "Promotion" },
     { key: "appliesTo", label: "On" },
-    { key: "value", label: "Value" },
-    { key: "validTo", label: "Until", date: true },
+    { key: "value", label: "Value ($)" },
+    { key: "validTo", label: "Valid Until", date: true },
   ],
   defaults: () => ({ active: true, kind: "% off", appliesTo: "All items", value: 5 }),
   validate: (_d, r) =>

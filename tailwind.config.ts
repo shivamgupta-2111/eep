@@ -5,10 +5,11 @@ export default {
   theme: {
     extend: {
       colors: {
-        ink: { 900: "#0b1b36", 800: "#10264b", 700: "#183563", 600: "#25497f" },
-        grocery: "#0d9488",
-        bright: "#4f46e5",
-        raw: "#0284c7",
+        // soft plum instead of navy, for the few dark surfaces (dark-mode sidebar, the "to pay" box)
+        ink: { 900: "#3f3768", 800: "#4b427a", 700: "#5c528f", 600: "#7066a8" },
+        grocery: "#3cc6b4",
+        bright: "#9585f2",
+        raw: "#6cb8ef",
       },
       fontFamily: {
         sans: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],

@@ -47,6 +47,8 @@ import LinkInput from "@/components/erp/LinkInput";
 import Scanner from "@/components/Scanner";
 import Receipt, { printReceipt, rs } from "./Receipt";
 import PayModal from "./PayModal";
+import MemberPicker from "./MemberPicker";
+import { loyaltySettings, member, pointsLabel, redeemLimit } from "@/lib/erp/loyalty";
 import BillsModal from "./BillsModal";
 import CloseShiftModal from "./CloseShiftModal";
 
@@ -64,7 +66,7 @@ export default function Terminal({
   const isAdmin = user!.role === "admin";
   const maxDisc = isAdmin ? 100 : Number(prof.maxDiscount) || 0;
   const meta = SECTION_META[prof.section as "grocery" | "bright-idea"] ?? {
-    color: "#d97706",
+    color: "#f4a979",
     label: "Store",
   };
 
@@ -312,6 +314,12 @@ export default function Terminal({
             onChange={(e) => setCart((c) => ({ ...c, customer: e.target.value }))}
           />
         )}
+        <MemberPicker
+          value={cart.member}
+          disabled={cart.isReturn}
+          storeId={prof.storeId}
+          onChange={(id) => setCart((c) => ({ ...c, member: id }))}
+        />
       </div>
       <ul className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto">
         {priced.cart.lines.map((l) => {
@@ -689,6 +697,15 @@ export default function Terminal({
         }
         onPay={pay}
         error={payErr}
+        points={
+          cart.member && !cart.isReturn
+            ? {
+                ...redeemLimit(data, cart.member, totals.roundedTotal),
+                pointValue: loyaltySettings(data).pointValue,
+                name: pointsLabel(data),
+              }
+            : undefined
+        }
       />
 
       <Modal
@@ -714,12 +731,16 @@ export default function Terminal({
                 <Printer size={16} /> Print
               </button>
               <a
-                className="btn flex-1 bg-emerald-600 text-white hover:bg-emerald-700"
+                className="btn flex-1 bg-emerald-500 text-white hover:bg-emerald-600"
                 target="_blank"
                 rel="noreferrer"
                 href={waLink(
-                  String(getRec(data, "customer", receiptBill.customer)?.phone ?? ""),
-                  billText(data.settings.firmName, receiptBill),
+                  String(
+                    member(data, receiptBill.loyaltyMember)?.phone ??
+                      getRec(data, "customer", receiptBill.customer)?.phone ??
+                      "",
+                  ),
+                  billText(data.settings.firmName, receiptBill, pointsLabel(data)),
                 )}
               >
                 <MessageCircle size={16} /> WhatsApp

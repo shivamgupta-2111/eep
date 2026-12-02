@@ -176,7 +176,7 @@ lib/
 
 ### Look and feel
 
-- Charts use soft gradients, rounded bars and smooth animation. When you hover a bar the others fade back, line points pop out, and a frosted tooltip shows the exact ₹ amount.
+- Charts use soft gradients, rounded bars and smooth animation. When you hover a bar the others fade back, line points pop out, and a frosted tooltip shows the exact $ amount.
 - The menu button (top left) or **Ctrl+B** folds the sidebar down to icons. Hover an icon to see its name; menus still fly out. The choice is remembered.
 - Fewer buttons: row actions sit in one **⋯** menu (delete at the bottom in red). Alerts live only in the bell (top right), not on the dashboard. Dashboards have a soft colour-gradient background.
 - Flat, frame-free layout: sections and number tiles sit straight on the page (a thin coloured line marks each number), tables use light dividers, tabs are underlined, and inputs are soft filled fields. Only things that float (pop-ups, menus, the POS cart) have a white surface (`.panel`).
@@ -186,7 +186,7 @@ lib/
 ### Fewer clicks & ideas from GSoft ERP
 
 - **Ctrl+K / search box** in the header: jump to any page, open any record (invoice, item, customer, store…) or start something new; recent pages first. **+ New** menu in the header, a **+** next to each document in the mega-menus (straight to a new one), and breadcrumbs.
-- **Schemes & offers** (Selling › Items): % off, ₹ off per unit, buy X get Y free, bill slabs and happy hours, by section / item group / item, with dates. Applied automatically at every POS counter; a hand-typed discount wins.
+- **Schemes & offers** (Selling › Items): % off, $ off per unit, buy X get Y free, bill slabs and happy hours, by section / item group / item, with dates. Applied automatically at every POS counter; a hand-typed discount wins.
 - **Credit control** (`/credit`): limits and payment terms per customer; a sales invoice over the limit is blocked; dues, overdue days, ageing donut and one-tap WhatsApp reminders; bell alert for customers over their limit.
 - **WhatsApp**: send POS receipts and submitted invoices; admin "Day summary" (sales by store, cash vs UPI, returns, month so far).
 - **Stock ageing & dead stock** (`/stock-ageing`): FIFO age buckets, dead (60+ days unsold) and slow movers.
@@ -205,3 +205,133 @@ lib/
 - Dates are now the computer's own calendar date everywhere (`isoDate` in `lib/utils.ts`). Before, in India between midnight and 5:30 am, and for anything stamped "today", dates came out a day early, which made "this month" look empty on the 1st and 2nd.
 - Demo data stays fresh: if the app hasn't been opened for some days, the store and warehouse counters ring up sales for the missing days on load (`lib/erp/demoTopUp.ts`), so "this month" is never empty. Turn off with `settings.demoTopUp = false`.
 - Dashboard cards show their exact dates (e.g. 01 Dec 2026 – 02 Dec 2026). Esc also closes the New, Display and document Create menus and the store-transfer reject box.
+
+## Tables: key columns, full view, professional headings
+
+- Every table shows its key columns and first rows. The footer says how many records and columns are left and has **Open full view**, which opens the same page in a new tab (`?full=1`) without the sidebar, with every column and row.
+- Record lists (`/app/<doctype>`) and reports also have a **Full view** button. Search, status and report filters carry over to the new tab.
+- In full view, record lists show every field of the record, not just the list columns.
+- Column headings use standard ERP terms (`lib/headings.ts`), e.g. Vendor, Posting Date, On-hand Qty, Reorder Point, Counterparty.
+- Table colours are soft lavender headers, pink row hover and turquoise / pink / lavender status badges, with matching dark-mode styles.
+- Sample products have catalogue-style names (e.g. "Basmati Rice, Premium Long Grain – 5 kg"). Use Settings → Reset sample data to see them on a browser that already has data.
+
+## Currency and locale
+
+- Money is shown in dollars ($), with Canadian number and date formats (`en-CA`): $1,234 · $12.50 · $245.3K · $1.25M.
+- `fmtMoney` in `lib/utils.ts` and `moneyShort` / `compact` in `components/charts.tsx` do all the formatting.
+- The sample data is priced in dollars. The older amounts were in rupees and are converted with `usd()` / `usdR()` (about ₹60 = $1).
+- The eight stores are in Canada: Downtown Toronto, Vancouver Kitsilano, Montreal Plateau, Calgary Beltline, Ottawa ByWard Market, Edmonton Whyte Ave, Winnipeg Exchange and Halifax Waterfront.
+- The grocery range is an international mix: basmati rice and toor dal, canola and olive oil, bagels, sourdough, ramen, maple syrup and so on.
+- The browser data key is now `erp-data-v7`, so every browser starts again from this new sample data.
+
+## Cash flow forecast (executive and admin)
+
+- `/executive/cash-forecast` (also `/admin/cash-forecast`, in the sidebar and under Accounting → Financial statements) shows how much cash will come in and go out **this week, this month, the next 30 days and the next 90 days**.
+- Firm amounts:
+  - open customer invoices and supplier bills by due date. Legacy entries use the party's credit days; overdue items count as due today and are flagged.
+  - purchase orders not yet delivered, paid after the supplier's credit days.
+- Estimates, from the recent run rate:
+  - counter and cash sales (last 4 weeks)
+  - running costs without depreciation (last 90 days)
+  - new stock purchases (last 90 days), counted from day 31
+- Also shows cash today by account, a 13-week in/out chart, the expected balance week by week, a warning when cash would go negative, and lists of who pays and whom we pay.
+- The executive dashboard has a "Cash flow forecast" card with this week and this month. Logic: `lib/erp/cashflow.ts`.
+
+## Trends up to 3 years
+
+- Sales trends have Last 6 months, Last 12 months, Last 2 years and Last 3 years, each compared with the same stretch before it.
+- Long periods are shown month by month. There is also a Year-over-year chart and yearly totals for the last 3 calendar years.
+- Months before the live data come from `salesHistory`, a monthly history by section in `lib/erp/history.ts`. In a real roll-out it is imported from the old system; the demo builds 6 years of it. `monthBook()` in `lib/erp/trends.ts` joins the live months and the history.
+
+## Loyalty & rewards (Reelo-style) — "Maple Points"
+
+- **Loyalty** is in the sidebar for admin, reps and store managers. Executives can view it but not change anything.
+- **Members:** client name, contact no., email, birthday, anniversary, notes and consent to messages. Search by name, phone or email, filter by tier, export to CSV, and open a full view.
+- **Member page:**
+  - points balance and its dollar value
+  - total spend, visits, average bill and tier progress
+  - points history and bills
+  - Edit, Adjust points (admin), and a WhatsApp message with the balance
+- **At the till:** find a member by phone or name (Enter picks the first match), or add a new one with "+".
+  - Points earned: `points per $1 × tier multiplier` on what was paid in money.
+  - Points can be used as a **Points** payment, up to the member's balance and the "most of a bill" %.
+  - The receipt and WhatsApp bill show points used, earned and the balance.
+  - Returns take back the share of points earned.
+- **Birthdays & anniversaries:** today, the next 7 days or the next 30 days. "WhatsApp wish" and "Email" open a ready-made message and add the bonus points once a year. The sidebar badge counts today's wishes not yet sent.
+- **Programme rules** (admin):
+  - points per $1 and the value of a point
+  - points needed to redeem and the most of a bill points can pay
+  - welcome, birthday and anniversary bonuses
+  - tiers by 12-month spend, each with a multiplier
+
+  Defaults: 1 pt per $1, 1 pt = $0.05, redeem from 100 pts, up to 50% of a bill; Silver / Gold $500+ ×1.25 / Platinum $1,500+ ×1.5; welcome 50, birthday 200, anniversary 150.
+- **Accounting:**
+  - Earning points posts nothing.
+  - Using points is a "Points" payment posted to **Loyalty Rewards** (expense 5265), so sales stay at full value and the reward shows as a cost.
+  - "Points outstanding" on the loyalty page shows what unused points are worth.
+- Code: `lib/erp/loyalty.ts`, `app/[portal]/loyalty`, `components/pos/MemberPicker.tsx` and `components/loyalty/MemberForm.tsx`. The sample data has 48 members; older saved data gets them on load.
+- The points are called **Maple Points**. The name is a setting: Loyalty → Programme rules → "Name of the points". It shows at the till, on receipts, in WhatsApp bills and wishes, and on the loyalty pages.
+
+## Soft colour theme
+
+- The whole ERP uses soft pastels: lavender, pink, mint, peach and sky.
+  - **Sidebar:** light lavender-to-mint in light mode; soft plum in dark mode.
+  - **Buttons:** lavender primary buttons.
+  - **Page:** a lavender-white background with faint pink, mint and peach light.
+  - **KPI tiles:** pastel.
+  - **Sections:** mint (Grocery), lavender (Bright Idea) and sky (Raw Material).
+- Where it lives:
+  - `tailwind.config.ts` (ink = soft plum, section colours)
+  - `app/globals.css` (page, buttons, inputs, `.soft-side` sidebar skin)
+  - `components/ui.tsx` (KPI tile tones)
+  - `components/charts.tsx` (`SOFT` palette; `brand()` maps every older chart colour to a pastel)
+  - `components/Gauge.tsx`
+  - `lib/erp/reports.ts` (report chart colours)
+- Run `npm run theme:dark` after changing colour classes, so dark mode follows.
+
+## Layout clean-up
+
+- **Pie and donut charts** show only the ring. Point at a slice to see its name, value and share in the middle; click a slice to drill down.
+- **Grocery** has two tabs, Overview and Inventory. Inside Inventory, filter chips switch between:
+  - All items
+  - On the shelf
+  - Expiring
+  - To order
+  - Backlog
+  - Suspicious activity (admin)
+
+  The old links (`/grocery/expiry` and so on) still open the right filter.
+- **Horizontal bar charts** keep long names on one line ("Extra Virgin Olive Oil"), with the full name on hover.
+- **No inner scrollbars:** tables grow with the page, and the footer opens the full view for the rest. Scrollbars elsewhere are slim and soft.
+- **Tab strips** (hub tabs, page tabs) have no visible scrollbar. They fade at the edges, show small arrow buttons when there is more to see, and bring the active tab into view.
+- **Sales trends and the dashboard** show charts instead of written lists:
+  - by section, by store and top customers: this period against before
+  - top sellers
+  - rising fast / slipping: gain or drop
+- **Long lists** (cash by account, months that dropped) show the first 5. "Full report" opens the full list in a new tab (`ShortList` in `components/FullView.tsx`).
+- Clicking a tab no longer leaves a black outline. Keyboard focus shows a soft lavender ring.
+
+## Naming and small fixes
+
+- Product names are in plain English, for example "Split Pigeon Pea Lentils – 1 kg", "Cottage Cheese, Fresh – 200 g", "Mixed Spice Blend", "Chickpeas, Small Brown", "Mung Beans, Whole" and "Red Lentils, Whole".
+- Suppliers and banks:
+  - Prairie Agro Co-op, Northern Grains Ltd and Omni Agencies
+  - RBC / TD business chequing accounts, with a transit number instead of IFSC
+- "To-do" is now **Action Centre**.
+- Sales trends → Top selling items shows the top 5; **Full report** opens every item in a new tab.
+- Birthday and anniversary cards are proper rounded cards, with a soft pink highlight for today.
+
+## Short tables everywhere
+
+- Every table shows about **7 rows**. "Open full view / Open full report" opens the same page in a new tab with every row and column, and the search, filters, tabs (and ticked items on Buy stock) carried over.
+  - This covers record lists, reports, Grocery inventory, Bright Idea, the raw-material stock balance, loyalty and **Buy stock**.
+  - On Buy stock, ticked items further down still count towards the order.
+- The "Slipping" charts (trends and dashboard) and the dues pie on Credit control were removed.
+- The grocery range includes international and non-veg items:
+  - chicken breast, Atlantic salmon, smoked bacon and shrimp (new Meat and Seafood categories, perishable)
+  - feta, flour tortillas, soy sauce and Italian seasoning
+
+## Purchase orders and pie hover
+
+- **Purchase orders** lists every order (7 rows, then the full report). The status filter (Open, Draft, Ordered, Part delivered, Delivered, Cancelled, All) is only in the full report, which opens in a new tab. Links with `?tab=received` and similar still open on that status, with a "Show all orders" link.
+- **Pie charts no longer shake on hover.** The hovered slice used to slide out from under the pointer, which counted as leaving it, so it slid back and forth. Now hover only switches when you reach another slice and clears when you leave the chart. The slide-out is also smaller.

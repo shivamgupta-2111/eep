@@ -42,7 +42,7 @@ import { fmtDate, fmtMoney } from "@/lib/utils";
 import type { ErpData } from "@/lib/types";
 
 const money = (n: number) =>
-  "₹" + (Number(n) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  "$" + (Number(n) || 0).toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function FieldInput({
   d,
@@ -71,7 +71,7 @@ function FieldInput({
     else if (field.type === "currency") shown = money(Number(value));
     else if (field.type === "date") shown = value ? fmtDate(String(value)) : "—";
     else if (field.type === "link") shown = linkLabel(d, link, String(value ?? ""));
-    else if (typeof value === "number") shown = value.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+    else if (typeof value === "number") shown = value.toLocaleString("en-CA", { maximumFractionDigits: 2 });
     else shown = value === undefined || value === "" ? "—" : String(value);
     return (
       <div className={`${compact ? "px-2 py-1.5" : "py-2"} min-h-[36px] truncate text-sm text-slate-800`}>
@@ -434,7 +434,7 @@ export default function DocFormPage() {
           {["sales-invoice", "pos-invoice", "delivery-note", "quotation"].includes(dt.key) &&
             docstatus === 1 && (
               <a
-                className="btn bg-emerald-600 text-white hover:bg-emerald-700"
+                className="btn bg-emerald-500 text-white hover:bg-emerald-600"
                 target="_blank"
                 rel="noreferrer"
                 href={waLink(
@@ -617,7 +617,7 @@ export default function DocFormPage() {
                 <table className="rtable min-w-full text-sm">
                   <thead>
                     <tr>
-                      <th className="th pl-0">Account</th>
+                      <th className="th pl-0">Ledger Account</th>
                       <th className="th text-right">Debit</th>
                       <th className="th text-right">Credit</th>
                     </tr>
@@ -644,10 +644,10 @@ export default function DocFormPage() {
                 <table className="rtable min-w-full text-sm">
                   <thead>
                     <tr>
-                      <th className="th pl-0">Item</th>
+                      <th className="th pl-0">SKU / Item</th>
                       <th className="th">Warehouse</th>
-                      <th className="th text-right">Qty</th>
-                      <th className="th text-right">Rate</th>
+                      <th className="th text-right">Quantity</th>
+                      <th className="th text-right">Unit Rate</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -690,7 +690,7 @@ function Totals({ dt, r, d }: { dt: DocType; r: Rec; d: ErpData }) {
         <div className="card w-full max-w-sm p-5 text-sm">
           <div className="flex justify-between py-1">
             <span className="text-slate-500">Total qty</span>
-            <span className="tabular-nums">{(r.totalQty ?? 0).toLocaleString("en-IN")}</span>
+            <span className="tabular-nums">{(r.totalQty ?? 0).toLocaleString("en-CA")}</span>
           </div>
           <div className="flex justify-between py-1">
             <span className="text-slate-500">Net total</span>

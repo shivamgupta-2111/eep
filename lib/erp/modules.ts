@@ -34,7 +34,12 @@ export const rep = (key: string, label?: string): ModLink => ({
   roles: REPORTS[key].roles,
   kind: "report",
 });
-export const page = (label: string, href: string, roles: Role[]): ModLink => ({ label, href, roles, kind: "page" });
+export const page = (label: string, href: string, roles: Role[]): ModLink => ({
+  label,
+  href,
+  roles,
+  kind: "page",
+});
 /** several related screens behind one menu entry; switch between them with tabs */
 export const hub = (label: string, tabs: ModLink[]): ModLink => ({
   label,
@@ -78,6 +83,7 @@ export const MODULES: ModuleDef[] = [
             rep("profit-and-loss"),
             rep("balance-sheet"),
             rep("cash-flow"),
+            page("Cash flow forecast", "cash-forecast", ["admin", "executive"]),
             rep("consolidated", "Consolidated Statement"),
             rep("profitability"),
           ]),
@@ -191,6 +197,8 @@ export const MODULES: ModuleDef[] = [
           hub("Sales reports", [
             page("Sales trends", "trends", ["admin", "executive"]),
             page("Credit control", "credit", ["admin", "executive"]),
+            page("Cash flow forecast", "cash-forecast", ["admin", "executive"]),
+            page("Loyalty & rewards", "loyalty", ["admin", "rep", "store", "executive"]),
             rep("sales-analytics"),
             rep("sales-register"),
             rep("pos-register"),
@@ -256,7 +264,9 @@ export const EXECUTIVE_LINKS: ModGroup[] = [
 
 export function executiveAllowed(path: string) {
   // path is everything after /executive
-  if (["", "/", "/trends", "/credit", "/stock-ageing"].includes(path)) return true;
+  if (["", "/", "/trends", "/credit", "/stock-ageing", "/cash-forecast", "/loyalty"].includes(path))
+    return true;
+  if (/^\/loyalty\/[\w-]+$/.test(path)) return true;
   if (path === "/stores" || /^\/stores\/(transfer\/)?[\w-]+$/.test(path)) return !path.endsWith("/new");
   if (/^\/stores\/[\w-]+\/(sales|stock|count|accounts)$/.test(path)) return true;
   const m = path.match(/^\/report\/([\w-]+)/);
@@ -269,7 +279,14 @@ export function executiveAllowed(path: string) {
 
 /** store managers: their dashboard, the POS, and their own store's pages */
 export function storeAllowed(path: string, storeId?: string) {
-  if (path === "" || path === "/" || path === "/pos") return true;
+  if (
+    path === "" ||
+    path === "/" ||
+    path === "/pos" ||
+    path === "/loyalty" ||
+    /^\/loyalty\/[\w-]+$/.test(path)
+  )
+    return true;
   if (path === "/stores/new" || path === "/stores/transfers" || path.startsWith("/stores/transfer/"))
     return true;
   return !!storeId && (path === `/stores/${storeId}` || path.startsWith(`/stores/${storeId}/`));

@@ -31,7 +31,7 @@ export function repStats(d: ErpData, name: string) {
     const day = addDays(today(), i - 6);
     const key = isoDate(day);
     return {
-      day: day.toLocaleDateString("en-IN", { weekday: "short" }),
+      day: day.toLocaleDateString("en-CA", { weekday: "short" }),
       sales: sales.filter((t) => t.date === key).reduce((s, t) => s + t.amount, 0),
       tasks: done.filter((t) => (t.doneAt ?? "").slice(0, 10) === key).length,
     };
@@ -42,7 +42,7 @@ export function repStats(d: ErpData, name: string) {
     const a = isoDate(start);
     const b = isoDate(end);
     return {
-      week: start.toLocaleDateString("en-IN", { day: "2-digit", month: "short" }),
+      week: start.toLocaleDateString("en-CA", { day: "2-digit", month: "short" }),
       sales: sales.filter((t) => t.date >= a && t.date < b).reduce((s, t) => s + t.amount, 0),
       tasks: done.filter((t) => (t.doneAt ?? "").slice(0, 10) >= a && (t.doneAt ?? "").slice(0, 10) < b)
         .length,

@@ -7,8 +7,11 @@ import { addDays, isoDate, today } from "../utils";
 import { DOCTYPES, newRec, saveRec, submitRec } from "./doctypes";
 import { recs } from "./ledger";
 import { posShift } from "./seedStores";
+import { buildSalesHistory } from "./history";
 
 export function keepDemoFresh(d: ErpData, now = today()): number {
+  // older saved data: add the monthly history that trends use for the long periods
+  if (!d.salesHistory) d.salesHistory = buildSalesHistory(d, now);
   if (d.settings.demoTopUp === false) return 0;
   const bills = recs(d, "pos-invoice").filter((b) => b.docstatus === 1);
   if (!bills.length) return 0;

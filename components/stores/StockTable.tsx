@@ -51,11 +51,11 @@ export default function StockTable({ st, initial = "all" }: { st: Rec; initial?:
         <table className="rtable min-w-full text-sm">
           <thead>
             <tr>
-              <th className="th">Item</th>
-              <th className="th">Section</th>
-              <th className="th text-right">In store</th>
-              <th className="th text-right">On the way</th>
-              <th className="th text-right">Value</th>
+              <th className="th">SKU / Item</th>
+              <th className="th">Business Unit</th>
+              <th className="th text-right">Store Stock</th>
+              <th className="th text-right">In Transit</th>
+              <th className="th text-right">Value ($)</th>
               <th className="th">Status</th>
             </tr>
           </thead>
@@ -76,7 +76,7 @@ export default function StockTable({ st, initial = "all" }: { st: Rec; initial?:
                   </span>
                 </td>
                 <td className="td text-right font-medium tabular-nums">
-                  {x.qty.toLocaleString("en-IN")} {x.uom}
+                  {x.qty.toLocaleString("en-CA")} {x.uom}
                 </td>
                 <td className="td text-right tabular-nums text-slate-500">{x.incoming || "—"}</td>
                 <td className="td text-right tabular-nums">{fmtMoney(x.value)}</td>

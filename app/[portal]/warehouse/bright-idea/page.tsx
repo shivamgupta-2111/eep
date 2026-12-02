@@ -1,5 +1,6 @@
 "use client";
 
+import { readFullViewState } from "@/components/FullView";
 import { Suspense, useCallback, useMemo, useState } from "react";
 import { Toast } from "@/components/StockAction";
 import { ensureItemForBright, logStockChange, snapshot } from "@/lib/erp/sync";
@@ -27,10 +28,15 @@ function BrightIdea() {
   const [result, setResult] = useState<{ status: string; message: string } | null>(null);
   const clearResult = useCallback(() => setResult(null), []);
   const params = useSearchParams();
-  const [q, setQ] = useState("");
-  const [region, setRegion] = useState("All");
-  const [supplier, setSupplier] = useState("All");
-  const [onlyLow, setOnlyLow] = useState(params.get("filter") === "low");
+  // the full report (new tab) opens with the same filters
+  const carried = useMemo(
+    () => readFullViewState<{ q: string; region: string; supplier: string; onlyLow: boolean }>(),
+    [],
+  );
+  const [q, setQ] = useState(carried.q ?? "");
+  const [region, setRegion] = useState(carried.region ?? "All");
+  const [supplier, setSupplier] = useState(carried.supplier ?? "All");
+  const [onlyLow, setOnlyLow] = useState(carried.onlyLow ?? params.get("filter") === "low");
   const [editing, setEditing] = useState<BrightProduct | null>(null);
   const [adjust, setAdjust] = useState<BrightProduct | null>(null);
 
@@ -217,15 +223,16 @@ function BrightIdea() {
 
       <Table
         empty={!rows.length}
+        fullState={{ q, region, supplier, onlyLow }}
         head={
           <tr>
-            <th className="th">Product name</th>
-            <th className="th">Supplier name</th>
+            <th className="th">Product Description</th>
+            <th className="th">Vendor Name</th>
             <th className="th">Region</th>
             <th className="th text-right">Quantity</th>
-            <th className="th text-right">Alert below</th>
+            <th className="th text-right">Minimum Level</th>
             <th className="th">Alert</th>
-            <th className="th text-right">Unit price</th>
+            <th className="th text-right">Unit Price</th>
             <th className="th no-print" />
           </tr>
         }
@@ -250,7 +257,7 @@ function BrightIdea() {
                   <Badge tone="good">OK</Badge>
                 )}
               </td>
-              <td className="td text-right tabular-nums">₹{fmtNum(b.unitPrice)}</td>
+              <td className="td text-right tabular-nums">${fmtNum(b.unitPrice)}</td>
               <td className="td no-print">
                 <div className="flex justify-end">
                   <RowMenu
@@ -360,7 +367,7 @@ function ProductForm({ initial, onSave }: { initial: BrightProduct; onSave: (p: 
           onChange={(e) => setF({ ...f, minQuantity: Number(e.target.value) })}
         />
       </Field>
-      <Field label="Unit price (₹)">
+      <Field label="Unit price ($)">
         <input
           className="input"
           type="number"

@@ -124,8 +124,8 @@ export function TransferCard({ t, href, showStore = true }: { t: Rec; href: stri
       </div>
       {showStore && <p className="mt-0.5 truncate text-sm text-slate-700">{t.storeName}</p>}
       <p className="mt-1 text-xs text-slate-500">
-        {t.rows?.length ?? 0} items · {qty.toLocaleString("en-IN")} units · ₹
-        {Math.round(t.totalValue ?? 0).toLocaleString("en-IN")}
+        {t.rows?.length ?? 0} items · {qty.toLocaleString("en-CA")} units · $
+        {Math.round(t.totalValue ?? 0).toLocaleString("en-CA")}
       </p>
       {t.stage === "In transit" && (
         <p className={`mt-1 text-xs ${late ? "font-medium text-red-700" : "text-slate-500"}`}>

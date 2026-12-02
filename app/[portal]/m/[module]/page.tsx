@@ -285,7 +285,7 @@ export default function Workspace() {
           <section
             key={g.title}
             id={g.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}
-            className="card scroll-mt-20 p-5 target:rounded-2xl target:bg-blue-500/[0.06]"
+            className="card scroll-mt-20 p-5 target:rounded-2xl target:bg-violet-400/[0.06]"
           >
             <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">{g.title}</h3>
             <ul className="space-y-0.5">
@@ -307,7 +307,7 @@ export default function Workspace() {
                           <Link
                             key={t.href}
                             href={`/${portal}/${t.href}`}
-                            className="rounded-md bg-slate-900/[0.04] px-2 py-0.5 text-xs text-slate-600 hover:bg-blue-600 hover:text-white"
+                            className="rounded-md bg-slate-900/[0.04] px-2 py-0.5 text-xs text-slate-600 hover:bg-violet-500 hover:text-white"
                           >
                             {t.label}
                           </Link>

@@ -1,4 +1,4 @@
-// The admin's To-do: every job that's waiting, in one list, each with the button that does it.
+// The admin's Action Centre: every job that's waiting, in one list, each with the button that does it.
 
 import type { ErpData, User } from "../types";
 import { isoDate } from "../utils";
@@ -181,7 +181,7 @@ export function approveWhatWeHave(d: ErpData, u: User, id: string) {
       it ? Math.max(0, legacyQty(d, it, r.fromWarehouse)) : 0,
     );
   }
-  return approveTransfer(d, u, id, qty, "Approved from the To-do list");
+  return approveTransfer(d, u, id, qty, "Approved from the Action Centre list");
 }
 
 /** receive everything still due on a purchase order */
@@ -222,7 +222,7 @@ export function decideApproval(d: ErpData, u: User, id: string, ok: boolean, not
   return null;
 }
 
-/** the one-click job for a To-do line (used by the To-do page and by Ctrl+K commands) */
+/** the one-click job for a Action Centre line (used by the Action Centre page and by Ctrl+K commands) */
 export function doJob(d: ErpData, u: User, kind: TodoKind, id: string): string | null {
   if (kind === "approval") return decideApproval(d, u, id, true);
   if (kind === "store-request") return approveWhatWeHave(d, u, id);

@@ -1,7 +1,7 @@
 import type { ErpData, Role } from "../types";
 import type { Account, GLEntry } from "./types";
 import { storePL, storeVouchers } from "./storeOps";
-import { isoDate, today } from "../utils";
+import { isoDate, today, fmtMoney } from "../utils";
 import {
   CC,
   WH,
@@ -71,14 +71,14 @@ export interface ReportDef {
 }
 
 const C = {
-  blue: "#2563eb",
-  orange: "#0891b2",
-  aqua: "#4f46e5",
-  yellow: "#0ea5e9",
-  magenta: "#818cf8",
-  green: "#14b8a6",
-  violet: "#1e40af",
-  red: "#64748b",
+  blue: "#9b8cf5",
+  orange: "#f9b384",
+  aqua: "#4fd1c5",
+  yellow: "#f3cf6b",
+  magenta: "#f49ac1",
+  green: "#9cc9a3",
+  violet: "#c4a7f0",
+  red: "#b4bdd0",
 };
 const SERIES = Object.values(C);
 const todayIso = () => isoDate(today());
@@ -171,7 +171,7 @@ function rollup(d: ErpData, net: Map<string, number>, id: string) {
   return s;
 }
 
-const fm = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
+const fm = (n: number) => fmtMoney(n);
 
 /** party of each voucher (from the debtors/creditors line, or the delivery note) */
 function voucherParties(d: ErpData) {
@@ -1266,8 +1266,8 @@ const stockLedger: ReportDef = {
       rows: rows.slice(0, 1500),
       summary: [
         { label: "Movements", value: String(rows.length) },
-        { label: "Qty in", value: rows.reduce((s, r) => s + r.inQty, 0).toLocaleString("en-IN") },
-        { label: "Qty out", value: rows.reduce((s, r) => s + r.outQty, 0).toLocaleString("en-IN") },
+        { label: "Qty in", value: rows.reduce((s, r) => s + r.inQty, 0).toLocaleString("en-CA") },
+        { label: "Qty out", value: rows.reduce((s, r) => s + r.outQty, 0).toLocaleString("en-CA") },
       ],
       note: rows.length > 1500 ? "Showing the latest 1,500 movements." : undefined,
     };

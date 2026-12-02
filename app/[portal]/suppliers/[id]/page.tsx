@@ -198,13 +198,13 @@ export default function SupplierDetail() {
         <Table
           head={
             <tr>
-              <th className="th">PO</th>
-              <th className="th">Created</th>
+              <th className="th">PO Number</th>
+              <th className="th">Created On</th>
               <th className="th">Expected</th>
               <th className="th">Received</th>
-              <th className="th text-right">Value</th>
+              <th className="th text-right">Value ($)</th>
               <th className="th">Status</th>
-              <th className="th">Rating</th>
+              <th className="th">Vendor Rating</th>
             </tr>
           }
         >

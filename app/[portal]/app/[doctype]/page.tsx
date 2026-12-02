@@ -8,6 +8,8 @@ import { useStore } from "@/lib/store";
 import { DOCTYPES, linkLabel } from "@/lib/erp/doctypes";
 import { recs, totalItemQty } from "@/lib/erp/ledger";
 import { Badge, NoAccess, PageHeader, Table } from "@/components/ui";
+import { FullViewButton, readFullViewState, useFullView } from "@/components/FullView";
+import { heading } from "@/lib/headings";
 import { SECTION_META, downloadCsv, fmtDate, fmtMoney } from "@/lib/utils";
 import type { Section } from "@/lib/types";
 
@@ -16,8 +18,10 @@ export default function DocListPage() {
   const { data, user } = useStore();
   const router = useRouter();
   const dt = DOCTYPES[doctype];
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("all");
+  const full = useFullView();
+  const carried = useMemo(() => readFullViewState<{ q: string; status: string }>(), []);
+  const [q, setQ] = useState(carried.q ?? "");
+  const [status, setStatus] = useState(carried.status ?? "all");
   const [limit, setLimit] = useState(100);
 
   const rows = useMemo(() => {
@@ -46,7 +50,25 @@ export default function DocListPage() {
   const base = `/${portal}/app/${dt.key}`;
   const isItem = dt.key === "item";
 
-  const cell = (r: (typeof rows)[number]["r"], c: (typeof dt.list)[number]) => {
+  // normal page: the key columns. Full view: every list column plus every other field of the record
+  type Col = { key: string; label: string; money?: boolean; date?: boolean; link?: string; check?: boolean };
+  const listKeys = new Set(dt.list.map((c) => c.key));
+  const extra: Col[] = dt.fields
+    .filter((x) => !listKeys.has(x.key) && x.key !== "name" && x.type !== "textarea")
+    .map((x) => ({
+      key: x.key,
+      label: heading(x.label),
+      money: x.type === "currency",
+      date: x.type === "date",
+      link: x.type === "link" ? x.link : undefined,
+      check: x.type === "check",
+    }));
+  // the description column only when it says something the next column doesn't
+  const showTitle =
+    dt.submittable && (rows.some(({ r }) => dt.title(r) !== String(r[dt.list[0]?.key] ?? "")));
+  const cols: Col[] = full ? [...dt.list, ...extra] : dt.list.slice(0, showTitle ? 2 : 3);
+
+  const cell = (r: (typeof rows)[number]["r"], c: Col) => {
     const v = r[c.key];
     if (c.money) return fmtMoney(Number(v) || 0);
     if (c.date) return v ? fmtDate(v) : "—";
@@ -54,6 +76,9 @@ export default function DocListPage() {
     if (c.key === "costCenter") return linkLabel(data, "cost-center", v);
     if (c.key === "warehouse") return linkLabel(data, "warehouse", v);
     if (c.key === "purchaseOrder") return linkLabel(data, "purchase-order", v);
+    if ("check" in c && c.check) return v ? "Yes" : "No";
+    if ("link" in c && c.link && v) return linkLabel(data, c.link as never, v);
+    if (Array.isArray(v)) return `${v.length} lines`;
     return v === undefined || v === "" ? "—" : String(v);
   };
 
@@ -79,6 +104,7 @@ export default function DocListPage() {
             >
               <Download size={16} /> CSV
             </button>
+            <FullViewButton state={{ q, status }} />
             {canEdit && (
               <Link href={`${base}/new`} className="btn-primary">
                 <Plus size={16} /> New {dt.label}
@@ -102,25 +128,31 @@ export default function DocListPage() {
             ))}
           </select>
         )}
-        <span className="ml-auto text-sm text-slate-500">{filtered.length} records</span>
+        <span className="ml-auto text-sm text-slate-500">
+          {filtered.length} {filtered.length === 1 ? "record" : "records"}
+        </span>
       </div>
       <Table
         empty={!filtered.length}
+        basic={false}
+        preview={7}
+        fullState={{ q, status }}
+        total={filtered.length}
         head={
           <tr>
-            <th className="th">{dt.submittable ? "ID" : dt.label}</th>
-            {dt.submittable && <th className="th">Title</th>}
-            {dt.list.map((c) => (
+            <th className="th">{dt.submittable ? "Document No." : heading(dt.label)}</th>
+            {showTitle && <th className="th">Description</th>}
+            {cols.map((c) => (
               <th key={c.key} className={`th ${c.money ? "text-right" : ""}`}>
                 {c.label}
               </th>
             ))}
-            {isItem && <th className="th text-right">In stock</th>}
+            {isItem && <th className="th text-right">On-hand Qty</th>}
             {dt.status && <th className="th">Status</th>}
           </tr>
         }
       >
-        {filtered.slice(0, limit).map(({ r, st }) => (
+        {filtered.slice(0, full ? limit : 7).map(({ r, st }) => (
           <tr
             key={r.id}
             className="cursor-pointer hover:bg-slate-50"
@@ -135,15 +167,15 @@ export default function DocListPage() {
               )}
               {r.name}
             </td>
-            {dt.submittable && <td className="td">{dt.title(r)}</td>}
-            {dt.list.map((c) => (
+            {showTitle && <td className="td">{dt.title(r)}</td>}
+            {cols.map((c) => (
               <td key={c.key} className={`td ${c.money ? "text-right tabular-nums" : ""}`}>
                 {cell(r, c)}
               </td>
             ))}
             {isItem && (
               <td className="td text-right tabular-nums">
-                {totalItemQty(data, r).toLocaleString("en-IN")} {r.uom}
+                {totalItemQty(data, r).toLocaleString("en-CA")} {r.uom}
               </td>
             )}
             {dt.status && (
@@ -154,7 +186,7 @@ export default function DocListPage() {
           </tr>
         ))}
       </Table>
-      {filtered.length > limit && (
+      {full && filtered.length > limit && (
         <button className="btn-ghost mx-auto block" onClick={() => setLimit(limit + 200)}>
           Show more ({filtered.length - limit} left)
         </button>

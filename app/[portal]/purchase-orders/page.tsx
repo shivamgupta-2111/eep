@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { readFullViewState, useFullView } from "@/components/FullView";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle2, PackageCheck, Plus, Send, ShoppingCart, Trash2, XCircle } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -13,10 +14,24 @@ import { SECTION_META, addDays, fmtDate, fmtMoney, isLow, isoDate, today, totalQ
 
 type Filter = "open" | POStatus | "all";
 
+const FILTER_LABEL: Record<string, string> = {
+  open: "Open",
+  draft: "Draft",
+  sent: "Ordered",
+  partial: "Part delivered",
+  received: "Delivered",
+  cancelled: "Cancelled",
+  all: "All",
+};
+
 export default function PurchaseOrders() {
   const { data, user, update } = useStore();
   const params = useSearchParams();
-  const [filter, setFilter] = useState<Filter>((params.get("tab") as Filter) || "open");
+  // the page lists every order; the status filter is in the full report (new tab).
+  // A link with ?tab=… (from the dashboard or Buy stock) still opens on that status.
+  const full = useFullView();
+  const carried = useMemo(() => readFullViewState<{ filter: Filter }>(), []);
+  const [filter, setFilter] = useState<Filter>(carried.filter ?? (params.get("tab") as Filter) ?? "all");
   const [creating, setCreating] = useState(params.get("new") === "1");
   const [viewId, setViewId] = useState<string | null>(params.get("po"));
   const [flash, setFlash] = useState("");
@@ -83,42 +98,55 @@ export default function PurchaseOrders() {
         </div>
       )}
 
-      <TabButtons
-        active={filter}
-        onChange={setFilter}
-        tabs={[
-          { id: "open", label: "Open" },
-          { id: "draft", label: "Draft" },
-          {
-            id: "sent",
-            label: "Ordered",
-            count: data.purchaseOrders.filter((p) => p.status === "sent").length,
-          },
-          {
-            id: "partial",
-            label: "Part delivered",
-            count: data.purchaseOrders.filter((p) => p.status === "partial").length,
-          },
-          {
-            id: "received",
-            label: "Delivered",
-            count: data.purchaseOrders.filter((p) => p.status === "received").length,
-          },
-          { id: "cancelled", label: "Cancelled" },
-          { id: "all", label: "All" },
-        ]}
-      />
+      {!full && filter !== "all" && (
+        <div className="flex items-center gap-2 text-sm text-slate-600">
+          <span className="rounded-full bg-violet-50 px-3 py-1 font-medium text-violet-700">
+            Showing: {FILTER_LABEL[filter]}
+          </span>
+          <button className="text-violet-700 hover:underline" onClick={() => setFilter("all")}>
+            Show all orders
+          </button>
+        </div>
+      )}
+      {full && (
+        <TabButtons
+          active={filter}
+          onChange={setFilter}
+          tabs={[
+            { id: "open", label: "Open" },
+            { id: "draft", label: "Draft" },
+            {
+              id: "sent",
+              label: "Ordered",
+              count: data.purchaseOrders.filter((p) => p.status === "sent").length,
+            },
+            {
+              id: "partial",
+              label: "Part delivered",
+              count: data.purchaseOrders.filter((p) => p.status === "partial").length,
+            },
+            {
+              id: "received",
+              label: "Delivered",
+              count: data.purchaseOrders.filter((p) => p.status === "received").length,
+            },
+            { id: "cancelled", label: "Cancelled" },
+            { id: "all", label: "All" },
+          ]}
+        />
+      )}
 
       <Table
         empty={!rows.length}
+        fullState={{ filter }}
         head={
           <tr>
-            <th className="th">PO</th>
-            <th className="th">Supplier</th>
-            <th className="th">Section</th>
-            <th className="th">Created</th>
-            <th className="th">Expected / delivered</th>
-            <th className="th text-right">Value</th>
+            <th className="th">PO Number</th>
+            <th className="th">Vendor</th>
+            <th className="th">Business Unit</th>
+            <th className="th">Created On</th>
+            <th className="th">Expected / Delivered</th>
+            <th className="th text-right">Value ($)</th>
             <th className="th">Status</th>
             <th className="th no-print" />
           </tr>
@@ -199,7 +227,7 @@ export default function PurchaseOrders() {
                   <span className="tabular-nums text-slate-500">
                     {l.receivedQty} of {l.qty} delivered
                   </span>
-                  <span className="w-20 text-right tabular-nums">₹{l.unitPrice}</span>
+                  <span className="w-20 text-right tabular-nums">${l.unitPrice}</span>
                   <span className="w-24 text-right font-medium tabular-nums">
                     {fmtMoney(l.qty * l.unitPrice)}
                   </span>

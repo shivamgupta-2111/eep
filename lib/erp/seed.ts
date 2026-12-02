@@ -1,6 +1,6 @@
 import type { ErpData } from "../types";
 import type { Account, AccountType, ErpCore, Rec, RootType } from "./types";
-import { addDays, isoDate, today } from "../utils";
+import { addDays, isoDate, today, usdR } from "../utils";
 import { CC, WH, allGL, normParty, recordSLE, round2 } from "./ledger";
 
 type A = [
@@ -18,8 +18,8 @@ const ACCOUNTS: A[] = [
   ["current-assets", "Current Assets", "1100", "assets", true, "Asset"],
   ["cash", "Cash", "1110", "current-assets", false, "Asset", "Cash"],
   ["bank-accounts", "Bank Accounts", "1120", "current-assets", true, "Asset"],
-  ["hdfc", "HDFC Bank - Current", "1121", "bank-accounts", false, "Asset", "Bank"],
-  ["sbi", "SBI - Current", "1122", "bank-accounts", false, "Asset", "Bank"],
+  ["hdfc", "RBC - Business Chequing", "1121", "bank-accounts", false, "Asset", "Bank"],
+  ["sbi", "TD - Business Chequing", "1122", "bank-accounts", false, "Asset", "Bank"],
   ["debtors", "Debtors", "1130", "current-assets", false, "Asset", "Receivable"],
   ["stock-assets", "Stock Assets", "1140", "current-assets", true, "Asset"],
   ["stock", "Stock In Hand", "1141", "stock-assets", false, "Asset", "Stock"],
@@ -39,7 +39,7 @@ const ACCOUNTS: A[] = [
   ["out-sgst", "Output Tax SGST", "2122", "duties-taxes", false, "Liability", "Tax"],
   ["salary-payable", "Salary Payable", "2130", "current-liabilities", false, "Liability", "Payable"],
   ["loans", "Loans (Liabilities)", "2200", "liabilities", true, "Liability"],
-  ["loan", "HDFC Term Loan", "2210", "loans", false, "Liability", "Loan"],
+  ["loan", "RBC Term Loan", "2210", "loans", false, "Liability", "Loan"],
 
   ["equity", "Equity", "3000", null, true, "Equity"],
   ["capital", "Capital Account", "3100", "equity", false, "Equity", "Equity"],
@@ -73,6 +73,7 @@ const ACCOUNTS: A[] = [
   ["transport", "Transport and Fuel", "5240", "indirect-expenses", false, "Expense", "Expense Account"],
   ["office", "Office Expenses", "5250", "indirect-expenses", false, "Expense", "Expense Account"],
   ["marketing", "Marketing", "5260", "indirect-expenses", false, "Expense", "Expense Account"],
+  ["loyalty-rewards", "Loyalty Rewards", "5265", "indirect-expenses", false, "Expense", "Expense Account"],
   ["bank-charges", "Bank Charges", "5270", "indirect-expenses", false, "Expense", "Expense Account"],
   ["depreciation", "Depreciation", "5280", "indirect-expenses", false, "Expense", "Expense Account"],
   ["interest", "Interest on Loan", "5290", "indirect-expenses", false, "Expense", "Expense Account"],
@@ -98,6 +99,8 @@ const GROCERY_TAX: Record<string, number> = {
   Household: 18,
   "Personal Care": 18,
   Sauces: 12,
+  Meat: 5,
+  Seafood: 5,
 };
 
 export function buildCore(d: ErpData, rnd: () => number): ErpCore {
@@ -248,7 +251,7 @@ export function buildCore(d: ErpData, rnd: () => number): ErpCore {
       uom: "Nos",
       section: "bright-idea",
       defaultWarehouse: WH.bright,
-      valuationRate: Math.round(b.unitPrice * 0.72),
+      valuationRate: round2(b.unitPrice * 0.72),
       standardRate: b.unitPrice,
       hasSerial: SERIAL.test(b.productName),
       hasBatch: false,
@@ -276,8 +279,8 @@ export function buildCore(d: ErpData, rnd: () => number): ErpCore {
       uom: "Kg",
       section: "raw-material",
       defaultWarehouse: WH.raw,
-      valuationRate: Math.round(lastCost),
-      standardRate: Math.round(lastCost * 1.25),
+      valuationRate: round2(lastCost),
+      standardRate: round2(lastCost * 1.25),
       hasSerial: false,
       hasBatch: true,
       refId: r.product,
@@ -296,7 +299,7 @@ export function buildCore(d: ErpData, rnd: () => number): ErpCore {
       id: id(),
       name: "Standard Selling",
       priceListType: "Selling",
-      currency: "INR",
+      currency: "CAD",
       enabled: true,
       rows: items.map((i) => ({ itemCode: i.name, rate: i.standardRate })),
     },
@@ -304,15 +307,15 @@ export function buildCore(d: ErpData, rnd: () => number): ErpCore {
       id: id(),
       name: "Wholesale",
       priceListType: "Selling",
-      currency: "INR",
+      currency: "CAD",
       enabled: true,
-      rows: items.map((i) => ({ itemCode: i.name, rate: Math.round(i.standardRate * 0.92) })),
+      rows: items.map((i) => ({ itemCode: i.name, rate: round2(i.standardRate * 0.92) })),
     },
     {
       id: id(),
       name: "Standard Buying",
       priceListType: "Buying",
-      currency: "INR",
+      currency: "CAD",
       enabled: true,
       rows: items.map((i) => ({ itemCode: i.name, rate: i.valuationRate })),
     },
@@ -342,10 +345,10 @@ export function buildCore(d: ErpData, rnd: () => number): ErpCore {
       gstin:
         group === "Individual"
           ? ""
-          : `${int(10, 36)}AAC${String.fromCharCode(65 + int(0, 25))}${int(1000, 9999)}Q1Z${int(1, 9)}`,
-      phone: `+91 ${int(70000, 99999)} ${int(10000, 99999)}`,
-      email: group === "Individual" ? "" : `accounts@${name.toLowerCase().replace(/[^a-z]/g, "")}.in`,
-      creditLimit: group === "Individual" ? 0 : int(2, 10) * 100000,
+          : `${int(10, 36)}${String(int(0, 25)).padStart(2, "0")}${int(1000, 9999)}7 RT000${int(1, 9)}`,
+      phone: `+1 (${["416", "905", "604", "403", "514"][int(70000, 99999) % 5]}) 555-${String(int(10000, 99999)).slice(-4)}`,
+      email: group === "Individual" ? "" : `accounts@${name.toLowerCase().replace(/[^a-z]/g, "")}.ca`,
+      creditLimit: group === "Individual" ? 0 : int(2, 10) * 2000,
       paymentTermsDays: group === "Individual" ? 0 : 30,
     });
 
@@ -353,20 +356,20 @@ export function buildCore(d: ErpData, rnd: () => number): ErpCore {
   R("bank-account").push(
     {
       id: id(),
-      name: "HDFC Current 50200012345",
+      name: "RBC Chequing 1002-5012345",
       account: "hdfc",
-      bank: "HDFC Bank",
+      bank: "Royal Bank of Canada",
       accountNo: "50200012345",
-      ifsc: "HDFC0001234",
+      ifsc: "00102-003",
       isDefault: true,
     },
     {
       id: id(),
-      name: "SBI Current 39876543210",
+      name: "TD Chequing 3987-6543210",
       account: "sbi",
-      bank: "State Bank of India",
+      bank: "TD Canada Trust",
       accountNo: "39876543210",
-      ifsc: "SBIN0004567",
+      ifsc: "04567-004",
       isDefault: false,
     },
   );
@@ -535,18 +538,18 @@ export function buildCore(d: ErpData, rnd: () => number): ErpCore {
   const gl0 = allGL(dd);
   const stockMoves = gl0.filter((e) => e.account === "stock").reduce((s, e) => s + e.debit - e.credit, 0);
   const bankMoves = gl0.filter((e) => e.account === "hdfc").reduce((s, e) => s + e.debit - e.credit, 0);
-  const openingStock = Math.max(250000, round2(stockValue - stockMoves));
-  const openingHdfc = Math.max(3500000, round2(-bankMoves + 1800000));
+  const openingStock = Math.max(usdR(250000), round2(stockValue - stockMoves));
+  const openingHdfc = Math.max(usdR(3500000), round2(-bankMoves + usdR(1800000)));
   const opening = {
     hdfc: openingHdfc,
-    sbi: 850000,
-    cash: 150000,
+    sbi: usdR(850000),
+    cash: usdR(150000),
     stock: openingStock,
-    equipment: 1800000,
-    vehicles: 950000,
+    equipment: usdR(1800000),
+    vehicles: usdR(950000),
   };
   const totalDr = Object.values(opening).reduce((s, v) => s + v, 0);
-  const loan = 1500000;
+  const loan = usdR(1500000);
   core.counters["JV"] = 1;
   R("journal-entry").push({
     id: id(),

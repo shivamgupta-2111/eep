@@ -103,7 +103,7 @@ export function ReceivePOModal({
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{l.name}</p>
                 <p className="text-xs text-slate-500">
-                  Ordered {l.qty} · received {l.receivedQty} · ₹{l.unitPrice}/unit
+                  Ordered {l.qty} · received {l.receivedQty} · ${l.unitPrice}/unit
                 </p>
               </div>
               <input

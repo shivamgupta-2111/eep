@@ -150,14 +150,14 @@ export default function WorkspacePage() {
       {waiting > 0 && (
         <Link
           href={`/${portal}/todo`}
-          className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-blue-600/10 to-indigo-500/5 px-4 py-3 text-sm text-slate-700 hover:from-blue-600/15"
+          className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-violet-600/10 to-rose-300/5 px-4 py-3 text-sm text-slate-700 hover:from-violet-600/15"
         >
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-blue-600 text-xs font-bold text-white">
+          <span className="grid h-7 w-7 place-items-center rounded-full bg-violet-500 text-xs font-bold text-white">
             {waiting}
           </span>
           jobs are waiting across the business: approvals, deliveries, POs to send and more.
-          <span className="ml-auto flex items-center gap-1 font-medium text-blue-700">
-            Open To-do <ArrowRight size={14} />
+          <span className="ml-auto flex items-center gap-1 font-medium text-violet-700">
+            Open Action Centre <ArrowRight size={14} />
           </span>
         </Link>
       )}

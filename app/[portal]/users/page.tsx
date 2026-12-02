@@ -49,9 +49,9 @@ export default function Users() {
           <tr>
             <th className="th">Name</th>
             <th className="th">Role</th>
-            <th className="th">Sections</th>
+            <th className="th">Business Units</th>
             <th className="th text-right">Activities</th>
-            <th className="th text-right">Flags</th>
+            <th className="th text-right">Exceptions</th>
             <th className="th">Status</th>
             <th className="th" />
           </tr>
@@ -253,7 +253,7 @@ function UserForm({
         </Field>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Monthly sales target (₹)">
+        <Field label="Monthly sales target ($)">
           <input
             className="input"
             type="number"

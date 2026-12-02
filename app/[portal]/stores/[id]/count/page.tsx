@@ -96,11 +96,11 @@ export default function StoreCount() {
             <table className="rtable stack min-w-full text-sm">
               <thead>
                 <tr>
-                  <th className="th">Item</th>
-                  <th className="th">Section</th>
-                  {!blind && <th className="th text-right">System says</th>}
-                  <th className="th">Counted</th>
-                  {!blind && <th className="th text-right">Difference</th>}
+                  <th className="th">SKU / Item</th>
+                  <th className="th">Business Unit</th>
+                  {!blind && <th className="th text-right">Book Qty</th>}
+                  <th className="th">Physical Count</th>
+                  {!blind && <th className="th text-right">Variance</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">

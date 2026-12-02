@@ -116,10 +116,10 @@ export default function ChartOfAccounts() {
         <table className="pin-first min-w-full">
           <thead className="bg-slate-50">
             <tr>
-              <th className="th">Account</th>
-              <th className="th">Number</th>
-              <th className="th">Type</th>
-              <th className="th text-right">Balance</th>
+              <th className="th">Ledger Account</th>
+              <th className="th">Document No.</th>
+              <th className="th">Transaction Type</th>
+              <th className="th text-right">Closing Balance</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">

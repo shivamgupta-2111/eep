@@ -10,7 +10,7 @@ import {
   CheckSquare,
   ClipboardCheck,
   ClipboardList,
-  IndianRupee,
+  DollarSign,
   MessageSquareText,
   PenLine,
   ScanLine,
@@ -27,7 +27,7 @@ import { daySummary } from "@/lib/erp/trends";
 import { DASH_PERIODS, dashData, type DashFilter } from "@/lib/erp/dashboard";
 import { useRouter } from "next/navigation";
 import { waLink } from "@/lib/erp/credit";
-import { ChangeChip, MoverList } from "@/components/TrendBits";
+import { ChangeChip, CompareBars } from "@/components/TrendBits";
 import TargetGauges from "@/components/TargetGauges";
 
 function StoreHome() {
@@ -129,7 +129,7 @@ function Dashboard() {
               href={waLink("", daySummary(data))}
               target="_blank"
               rel="noreferrer"
-              className="btn bg-emerald-600 text-white hover:bg-emerald-700"
+              className="btn bg-emerald-500 text-white hover:bg-emerald-600"
               title="Today's sales by store, cash and UPI, as a WhatsApp message"
             >
               <MessageCircle size={16} /> Day summary
@@ -157,7 +157,7 @@ function Dashboard() {
           <StatCard
             label={`Purchases · ${periodLabel}`}
             value={fmtMoney(dd.buys.cur)}
-            icon={<IndianRupee size={16} />}
+            icon={<DollarSign size={16} />}
             hint={`Expenses ${fmtMoney(dd.expense)}`}
           />
           <StatCard
@@ -357,20 +357,17 @@ function Dashboard() {
       )}
 
       {isAdmin && (
-        <div className="grid gap-8 lg:grid-cols-2">
+        <div className="grid gap-8">
           <Card
             title="Top sellers"
             subtitle={`${dates}, against ${fmtDate(dd.prev.from)} – ${fmtDate(dd.prev.to)}`}
             action={
-              <Link href={`${base}/trends`} className="text-sm font-medium text-blue-700 hover:underline">
+              <Link href={`${base}/trends`} className="text-sm font-medium text-violet-700 hover:underline">
                 All trends →
               </Link>
             }
           >
-            <MoverList rows={dd.top} empty="No item sales in this period." />
-          </Card>
-          <Card title="Slipping" subtitle="Items selling less than the period before">
-            <MoverList rows={dd.falling} empty="Nothing is slipping. 👍" />
+            <CompareBars rows={dd.top} empty="No item sales in this period." />
           </Card>
         </div>
       )}
@@ -516,7 +513,7 @@ function RepToday() {
 function DashFilterBar({ f, set }: { f: DashFilter; set: (f: DashFilter) => void }) {
   const { data } = useStore();
   const sel =
-    "h-9 rounded-lg bg-slate-900/[0.05] px-3 text-sm font-medium text-slate-700 outline-none hover:bg-slate-900/[0.08] focus:ring-2 focus:ring-blue-200";
+    "h-9 rounded-lg bg-slate-900/[0.05] px-3 text-sm font-medium text-slate-700 outline-none hover:bg-slate-900/[0.08] focus:ring-2 focus:ring-violet-200";
   return (
     <div className="no-print z-20 -mx-4 flex flex-wrap sm:sticky sm:top-14 items-center gap-2 border-b border-slate-200/60 bg-white/70 px-4 py-2.5 backdrop-blur lg:-mx-8 lg:px-8">
       <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-400">Showing</span>
@@ -570,7 +567,7 @@ function DashFilterBar({ f, set }: { f: DashFilter; set: (f: DashFilter) => void
       </select>
       {(f.section !== "all" || f.store !== "all" || f.period !== "mtd") && (
         <button
-          className="text-xs font-medium text-blue-700 hover:underline"
+          className="text-xs font-medium text-violet-700 hover:underline"
           onClick={() => set({ period: "mtd", from: "", to: "", section: "all", store: "all" })}
         >
           Reset

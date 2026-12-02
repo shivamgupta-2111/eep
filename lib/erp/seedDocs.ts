@@ -1,6 +1,6 @@
 import type { ErpData, User } from "../types";
 import type { Rec } from "./types";
-import { addDays, isoDate, today } from "../utils";
+import { addDays, isoDate, today, usd, usdR } from "../utils";
 import {
   DOCTYPES,
   makePurchaseOrders,
@@ -10,7 +10,7 @@ import {
   saveRec,
   submitRec,
 } from "./doctypes";
-import { CC, WH, allGL, item, recs } from "./ledger";
+import { CC, WH, allGL, item, recs, round2 } from "./ledger";
 import { FY_LABEL } from "./seed";
 
 const day = (n: number) => isoDate(addDays(today(), -n));
@@ -50,13 +50,13 @@ export function seedDocs(d: ErpData, rnd: () => number) {
     customer: "Green Valley Restaurants",
     postingDate: day(12),
     validTill: day(-3),
-    rows: [row("Basmati Rice", 40), row("Sunflower Oil", 60), row("Toor Dal", 50)],
+    rows: [row("Basmati Rice", 40), row("Canola Oil", 60), row("Chicken Breast", 50)],
   });
   make("quotation", {
     customer: "City Mart Chain",
     postingDate: day(5),
     validTill: day(-10),
-    rows: [row("Marie Biscuits", 120), row("Tea Leaves", 30), row("Sugar", 100)],
+    rows: [row("Marie Biscuits", 120), row("Orange Pekoe Tea", 30), row("Sugar", 100)],
   });
   const q3 = make("quotation", {
     customer: "Prakash Lighting",
@@ -81,7 +81,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
       postingDate: day(52),
       dueDate: day(22),
       updateStock: true,
-      rows: [row("Basmati Rice", 25), row("Mustard Oil", 30)],
+      rows: [row("Basmati Rice", 25), row("Extra Virgin Olive Oil", 30)],
     }),
   );
   invoices.push(
@@ -101,7 +101,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
       dueDate: day(8),
       updateStock: true,
       taxTemplate: "Nil Rated",
-      rows: [row("Wheat", 600), row("Chana", 250)],
+      rows: [row("Wheat", 600), row("Chickpeas", 250)],
     }),
   );
   invoices.push(
@@ -112,7 +112,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
       updateStock: true,
       priceList: "Wholesale",
       taxTemplate: "Output GST 12%",
-      rows: [row("Potato Chips", 80), row("Masala Noodles", 40), row("Tomato Ketchup", 24)],
+      rows: [row("Potato Chips", 80), row("Instant Ramen", 40), row("Tomato Ketchup", 24)],
     }),
   );
   invoices.push(
@@ -121,7 +121,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
       postingDate: day(15),
       dueDate: day(-15),
       updateStock: true,
-      rows: [row("Basmati Rice", 20), row("Sugar", 30), row("Paneer", 15)],
+      rows: [row("Basmati Rice", 20), row("Sugar", 30), row("Atlantic Salmon", 15)],
     }),
   );
   invoices.push(
@@ -141,9 +141,9 @@ export function seedDocs(d: ErpData, rnd: () => number) {
     customer: "Global Agri Exports",
     postingDate: day(18),
     taxTemplate: "Nil Rated",
-    vehicleNo: "MH-12-QT-2231",
+    vehicleNo: "ON BTRK 223",
     driver: "VRL Logistics",
-    rows: [row("Maize", 400), row("Moong", 150)],
+    rows: [row("Maize", 400), row("Mung Beans", 150)],
   });
   if (dn1) {
     const T = DOCTYPES["delivery-note"];
@@ -154,7 +154,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
     customer: "Al Noor Trading",
     postingDate: day(4),
     taxTemplate: "Nil Rated",
-    vehicleNo: "MH-04-KL-9012",
+    vehicleNo: "ON CXLM 901",
     driver: "Maersk",
     rows: [row("Onion", 300)],
   });
@@ -164,7 +164,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
       customer: "Green Valley Restaurants",
       postingDate: day(0),
       fromQuotation: q1?.name,
-      rows: [row("Basmati Rice", 40), row("Sunflower Oil", 60), row("Toor Dal", 50)],
+      rows: [row("Basmati Rice", 40), row("Canola Oil", 60), row("Chicken Breast", 50)],
     },
     { submit: false },
   );
@@ -184,7 +184,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
   // payments: some invoices paid, one partly
   const pay = (inv: Rec | null, frac: number, daysAfter: number) => {
     if (!inv) return;
-    const amt = Math.round(inv.grandTotal * frac);
+    const amt = round2(inv.grandTotal * frac);
     make("payment-entry", {
       paymentType: "Receive",
       party: inv.customer,
@@ -204,7 +204,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
   pay(invoices[6], 1, 9);
 
   // clear two older unpaid supplier bills
-  for (const sup of ["Bharat Grains", "Kisan Agro Co-op"]) {
+  for (const sup of ["Northern Grains Ltd", "Prairie Agro Co-op"]) {
     const open = openInvoices(d, "Supplier", sup)
       .filter((o) => o.voucherNo.startsWith("LEG-"))
       .slice(0, 1);
@@ -229,7 +229,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
       postingDate: day(6),
       scheduleDate: day(-4),
       reason: "Low stock before the festival week",
-      rows: [row("Sunflower Oil", 120), row("Sugar", 200), row("Tea Leaves", 60)],
+      rows: [row("Canola Oil", 120), row("Sugar", 200), row("Orange Pekoe Tea", 60)],
     },
     { user: ravi },
   );
@@ -253,7 +253,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
       reason: "Refill shelves",
       rows: [
         row("Marie Biscuits", 30, { warehouse: WH.groceryShelf }),
-        row("Iodised Salt", 25, { warehouse: WH.groceryShelf }),
+        row("Soy Sauce", 25, { warehouse: WH.groceryShelf }),
       ],
     },
     { user: ravi },
@@ -270,9 +270,9 @@ export function seedDocs(d: ErpData, rnd: () => number) {
       postingDate: day(int(3, 8)),
       validTill: day(-12),
       terms: "Delivery in 4 days. 30 days credit.",
-      rows: [row("Basmati Rice", 100), row("Whole Wheat Atta", 80), row("Toor Dal", 120)].map((r) => ({
+      rows: [row("Basmati Rice", 100), row("All-Purpose Flour", 80), row("Chicken Breast", 120)].map((r) => ({
         ...r,
-        rate: Math.round((item(d, r.itemCode)!.valuationRate || 100) * f * (0.97 + rnd() * 0.06)),
+        rate: round2((item(d, r.itemCode)!.valuationRate || 2) * f * (0.97 + rnd() * 0.06)),
       })),
     });
   }
@@ -286,11 +286,11 @@ export function seedDocs(d: ErpData, rnd: () => number) {
     make("purchase-receipt", pr);
   }
   const prRaw = make("purchase-receipt", {
-    supplier: "Bharat Grains",
+    supplier: "Northern Grains Ltd",
     postingDate: day(11),
     supplierInvoiceNo: "BG/26/1184",
     taxTemplate: "Input GST 5%",
-    rows: [row("Wheat", 2000, { rate: 25 }), row("Paddy Rice", 1500, { rate: 33 })],
+    rows: [row("Wheat", 2000, { rate: usd(25) }), row("Paddy Rice", 1500, { rate: usd(33) })],
   });
   make("purchase-receipt", {
     supplier: "Lumen India",
@@ -305,8 +305,8 @@ export function seedDocs(d: ErpData, rnd: () => number) {
       distributeBy: "Qty",
       receipts: [{ purchaseReceipt: prRaw.name }],
       charges: [
-        { description: "Truck freight Punjab → godown", account: "eiv", amount: 14500 },
-        { description: "Unloading labour", account: "eiv", amount: 3200 },
+        { description: "Truck freight to warehouse", account: "eiv", amount: usdR(14500) },
+        { description: "Unloading labour", account: "eiv", amount: usdR(3200) },
       ],
     });
 
@@ -343,8 +343,8 @@ export function seedDocs(d: ErpData, rnd: () => number) {
   });
   make("stock-reconciliation", {
     postingDate: day(13),
-    remarks: "Monthly count, spices aisle",
-    rows: ["Turmeric", "Red Chilli", "Garam Masala"].map((n) => {
+    remarks: "Monthly count, seasonings and sauces aisle",
+    rows: ["Italian Seasoning", "Maple Syrup", "Soy Sauce"].map((n) => {
       const it = recs(d, "item").find((i) => i.itemName.startsWith(n))!;
       const g = d.grocery.find((x) => x.id === it.refId)!;
       return {
@@ -365,8 +365,8 @@ export function seedDocs(d: ErpData, rnd: () => number) {
       postingDate: date,
       remark: "Monthly depreciation on equipment and vehicles",
       rows: [
-        { account: "depreciation", debit: 28500, costCenter: CC.general },
-        { account: "acc-dep", credit: 28500, costCenter: CC.general },
+        { account: "depreciation", debit: usdR(28500), costCenter: CC.general },
+        { account: "acc-dep", credit: usdR(28500), costCenter: CC.general },
       ],
     });
     make("journal-entry", {
@@ -374,8 +374,8 @@ export function seedDocs(d: ErpData, rnd: () => number) {
       postingDate: date,
       remark: "Term loan interest",
       rows: [
-        { account: "interest", debit: 13750, costCenter: CC.general },
-        { account: "hdfc", credit: 13750, costCenter: CC.general },
+        { account: "interest", debit: usdR(13750), costCenter: CC.general },
+        { account: "hdfc", credit: usdR(13750), costCenter: CC.general },
       ],
     });
     make("journal-entry", {
@@ -383,11 +383,11 @@ export function seedDocs(d: ErpData, rnd: () => number) {
       postingDate: isoDate(addDays(new Date(date + "T00:00:00"), -1)),
       remark: "Counter cash deposited in bank",
       rows: [
-        { account: "hdfc", debit: 280000, costCenter: CC.general },
-        { account: "cash", credit: 280000, costCenter: CC.general },
+        { account: "hdfc", debit: usdR(280000), costCenter: CC.general },
+        { account: "cash", credit: usdR(280000), costCenter: CC.general },
       ],
     });
-    const fuel = int(18000, 32000);
+    const fuel = usdR(int(18000, 32000));
     make("journal-entry", {
       entryType: "Bank Entry",
       postingDate: isoDate(addDays(new Date(date + "T00:00:00"), -int(2, 12))),
@@ -401,21 +401,21 @@ export function seedDocs(d: ErpData, rnd: () => number) {
   make("journal-entry", {
     entryType: "Journal Entry",
     postingDate: day(16),
-    remark: "Diwali promotion flyers and radio spots",
+    remark: "Holiday promotion flyers and radio spots",
     rows: [
-      { account: "marketing", debit: 42000, costCenter: CC.grocery },
-      { account: "creditors", credit: 42000, party: "Shree Printers", costCenter: CC.general },
+      { account: "marketing", debit: usdR(42000), costCenter: CC.grocery },
+      { account: "creditors", credit: usdR(42000), party: "Shree Printers", costCenter: CC.general },
     ],
   });
 
   /* budgets */
   const lines = (m: number) => [
-    { account: "salary", amount: 1500000 * m },
-    { account: "rent", amount: 750000 * m },
-    { account: "electricity", amount: 300000 * m },
-    { account: "transport", amount: 300000 * m },
-    { account: "marketing", amount: 150000 * m },
-    { account: "office", amount: 60000 * m },
+    { account: "salary", amount: usdR(1500000) * m },
+    { account: "rent", amount: usdR(750000) * m },
+    { account: "electricity", amount: usdR(300000) * m },
+    { account: "transport", amount: usdR(300000) * m },
+    { account: "marketing", amount: usdR(150000) * m },
+    { account: "office", amount: usdR(60000) * m },
   ];
   make("budget", {
     name: `Company budget ${FY_LABEL}`,
@@ -429,10 +429,10 @@ export function seedDocs(d: ErpData, rnd: () => number) {
     costCenter: CC["raw-material"],
     fiscalYear: FY_LABEL,
     action: "Stop",
-    rows: [{ account: "transport", amount: 260000 }],
+    rows: [{ account: "transport", amount: usdR(260000) }],
   });
 
-  /* bank statement lines + clearance for HDFC */
+  /* bank statement lines + clearance for the RBC account */
   const bankLines = allGL(d).filter(
     (e) => e.account === "hdfc" && e.date >= day(75) && e.voucherNo !== "JV-0001",
   );
@@ -451,7 +451,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
     recs(d, "bank-transaction").push({
       id: `bt${++k}`,
       name: `BT-${String(k).padStart(4, "0")}`,
-      bankAccount: "HDFC Current 50200012345",
+      bankAccount: "RBC Chequing 1002-5012345",
       date,
       description: v.amt > 0 ? `NEFT CR ${vno}` : `NEFT DR ${vno}`,
       deposit: v.amt > 0 ? Math.round(v.amt * 100) / 100 : 0,
@@ -465,21 +465,21 @@ export function seedDocs(d: ErpData, rnd: () => number) {
     {
       id: "bt-x1",
       name: "BT-X001",
-      bankAccount: "HDFC Current 50200012345",
+      bankAccount: "RBC Chequing 1002-5012345",
       date: day(9),
       description: "SMS ALERT + ACCOUNT KEEPING CHARGES",
       deposit: 0,
-      withdrawal: 590,
+      withdrawal: usd(590),
       reference: "",
       matchedVoucher: "",
     },
     {
       id: "bt-x2",
       name: "BT-X002",
-      bankAccount: "HDFC Current 50200012345",
+      bankAccount: "RBC Chequing 1002-5012345",
       date: day(5),
       description: "INT.PD SWEEP FD 30042",
-      deposit: 3840,
+      deposit: usd(3840),
       withdrawal: 0,
       reference: "",
       matchedVoucher: "",

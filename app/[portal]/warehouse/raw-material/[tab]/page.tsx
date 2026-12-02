@@ -149,51 +149,52 @@ function Overview() {
           <DonutChart unit="kg" centerLabel="On hand" data={balanceByCat} />
         </Card>
       </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Totals by category" subtitle="All-time kg">
-          <BarChartBox
-            data={cats}
-            xKey="category"
-            series={[
-              { key: "imported", label: "Imported", color: "#2a78d6" },
-              { key: "exported", label: "Exported", color: "#eb6834" },
-            ]}
-          />
-        </Card>
-        <Card title="Stock balance by product" subtitle="Imported − exported (kg)">
-          <div className="max-h-[280px] overflow-y-auto">
-            <table className="rtable min-w-full">
-              <thead className="sticky top-0 bg-white">
+      <div className="grid gap-6 lg:grid-cols-5">
+        <div className="lg:col-span-2">
+          <Card title="Totals by category" subtitle="All-time kg">
+            <BarChartBox
+              data={cats}
+              xKey="category"
+              series={[
+                { key: "imported", label: "Imported", color: "#2a78d6" },
+                { key: "exported", label: "Exported", color: "#eb6834" },
+              ]}
+            />
+          </Card>
+        </div>
+        <div className="lg:col-span-3">
+          <Card title="Stock balance by product" subtitle="Imported − exported (kg)">
+            <Table
+              head={
                 <tr>
-                  <th className="th pl-0">Product</th>
-                  <th className="th text-right">In</th>
-                  <th className="th text-right">Out</th>
-                  <th className="th text-right">Balance</th>
+                  <th className="th">Product Description</th>
+                  <th className="th text-right">Inward</th>
+                  <th className="th text-right">Outward</th>
+                  <th className="th text-right">Closing Balance</th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {stock.map((s) => (
-                  <tr key={s.product}>
-                    <td className="td pl-0">
-                      <span
-                        className="mr-2 inline-block h-2 w-2 rounded-full"
-                        style={{ background: CAT_COLOR[s.category] }}
-                      />
-                      {s.product}
-                    </td>
-                    <td className="td text-right tabular-nums">{fmtNum(s.imported)}</td>
-                    <td className="td text-right tabular-nums">{fmtNum(s.exported)}</td>
-                    <td
-                      className={`td text-right font-medium tabular-nums ${s.balance < 0 ? "text-red-700" : ""}`}
-                    >
-                      {fmtNum(s.balance)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+              }
+            >
+              {stock.map((s) => (
+                <tr key={s.product}>
+                  <td className="td">
+                    <span
+                      className="mr-2 inline-block h-2 w-2 rounded-full"
+                      style={{ background: CAT_COLOR[s.category] }}
+                    />
+                    {s.product}
+                  </td>
+                  <td className="td text-right tabular-nums">{fmtNum(s.imported)}</td>
+                  <td className="td text-right tabular-nums">{fmtNum(s.exported)}</td>
+                  <td
+                    className={`td text-right font-medium tabular-nums ${s.balance < 0 ? "text-red-700" : ""}`}
+                  >
+                    {fmtNum(s.balance)}
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          </Card>
+        </div>
       </div>
     </div>
   );
@@ -240,13 +241,13 @@ function Imports() {
         empty={!rows.length}
         head={
           <tr>
-            <th className="th">Product</th>
-            <th className="th">Supplier / origin</th>
-            <th className="th">Day of arrival</th>
-            <th className="th">Shelf life</th>
-            <th className="th">Expires</th>
+            <th className="th">Product Description</th>
+            <th className="th">Vendor / Origin</th>
+            <th className="th">Arrival Date</th>
+            <th className="th">Shelf Life</th>
+            <th className="th">Expiry Date</th>
             <th className="th text-right">Quantity</th>
-            <th className="th text-right">Value</th>
+            <th className="th text-right">Value ($)</th>
           </tr>
         }
       >
@@ -403,7 +404,7 @@ function ImportForm({ onSave }: { onSave: (i: RawImport) => void }) {
           onChange={(e) => setF({ ...f, quantity: Number(e.target.value) })}
         />
       </Field>
-      <Field label="Cost per kg (₹)">
+      <Field label="Cost per kg ($)">
         <input
           className="input"
           type="number"
@@ -418,15 +419,15 @@ function ImportForm({ onSave }: { onSave: (i: RawImport) => void }) {
           "Wheat",
           "Paddy Rice",
           "Maize",
-          "Chana",
-          "Moong",
-          "Masoor",
+          "Chickpeas",
+          "Mung Beans",
+          "Red Lentils",
           "Onion",
           "Potato",
           "Tomato",
           "Chicken",
           "Mutton",
-          "Fish (Rohu)",
+          "Fish (Atlantic Salmon)",
         ].map((p) => (
           <option key={p} value={p} />
         ))}
@@ -490,12 +491,12 @@ function Exports() {
         empty={!rows.length}
         head={
           <tr>
-            <th className="th">Shipment</th>
-            <th className="th">Product</th>
-            <th className="th">Buyer / destination</th>
-            <th className="th">Day of export</th>
+            <th className="th">Shipment No.</th>
+            <th className="th">Product Description</th>
+            <th className="th">Buyer / Destination</th>
+            <th className="th">Export Date</th>
             <th className="th text-right">Quantity</th>
-            <th className="th text-right">Value</th>
+            <th className="th text-right">Value ($)</th>
             <th className="th">Status</th>
           </tr>
         }
@@ -547,7 +548,7 @@ function Exports() {
               ["Carrier", view.carrier],
               ["Vehicle no.", view.vehicleNo],
               ["Day of export", fmtDate(view.exportDate)],
-              ["Price per kg", `₹${view.pricePerKg}`],
+              ["Price per kg", fmtMoney(view.pricePerKg)],
               ["Shipment value", fmtMoney(view.quantity * view.pricePerKg)],
             ].map(([k, v]) => (
               <div key={k}>
@@ -640,7 +641,7 @@ function ExportForm({ onSave }: { onSave: (x: RawExport) => void }) {
           onChange={(e) => setF({ ...f, quantity: Number(e.target.value) })}
         />
       </Field>
-      <Field label="Price per kg (₹)">
+      <Field label="Price per kg ($)">
         <input
           className="input"
           type="number"

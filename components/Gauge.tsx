@@ -68,12 +68,12 @@ export function Gauge({
       <svg viewBox="0 0 200 118" className="w-full max-w-[260px] overflow-visible">
         <defs>
           <linearGradient id={`${gid}-g`} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#1e3a8a" />
-            <stop offset="55%" stopColor="#2563eb" />
-            <stop offset="100%" stopColor="#06b6d4" />
+            <stop offset="0%" stopColor="#b4a5fa" />
+            <stop offset="55%" stopColor="#9b8cf5" />
+            <stop offset="100%" stopColor="#f49ac1" />
           </linearGradient>
           <filter id={`${gid}-s`} x="-20%" y="-20%" width="140%" height="160%">
-            <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#1e3a8a" floodOpacity="0.25" />
+            <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#8b7cf0" floodOpacity="0.3" />
           </filter>
         </defs>
         {/* track */}
@@ -96,7 +96,7 @@ export function Gauge({
           filter={`url(#${gid}-s)`}
           style={{ transition: "stroke-dashoffset 1.2s cubic-bezier(.22,1,.36,1)" }}
         />
-        {tick(Math.min(1, target / top), "#0f172a")}
+        {tick(Math.min(1, target / top), "#4b427a")}
         {marker && marker.value > 0 && tick(Math.min(1, marker.value / top), "#f59e0b", 2.5)}
         {/* needle */}
         <g
@@ -122,7 +122,9 @@ export function Gauge({
         )}
       </p>
       {sub && <p className="text-xs text-slate-400">{sub}</p>}
-      <span className={`chip-in mt-2 rounded-full px-2.5 py-0.5 text-xs font-semibold ${status.c}`}>{status.t}</span>
+      <span className={`chip-in mt-2 rounded-full px-2.5 py-0.5 text-xs font-semibold ${status.c}`}>
+        {status.t}
+      </span>
     </div>
   );
 }

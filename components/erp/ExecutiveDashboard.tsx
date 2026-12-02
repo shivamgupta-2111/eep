@@ -12,6 +12,7 @@ import { FY_LABEL } from "@/lib/erp/seed";
 import { BarChartBox, DonutChart, LineChartBox, topSlices } from "@/components/charts";
 import { Card, StatCard } from "@/components/ui";
 import TargetGauges from "@/components/TargetGauges";
+import { cashForecast } from "@/lib/erp/cashflow";
 import { fmtMoney } from "@/lib/utils";
 
 export default function ExecutiveDashboard() {
@@ -95,6 +96,8 @@ export default function ExecutiveDashboard() {
         />
       </div>
 
+      <CashOutlook />
+
       <TargetGauges />
 
       <div className="grid gap-5 lg:grid-cols-3">
@@ -170,7 +173,7 @@ export default function ExecutiveDashboard() {
           <section
             key={g.title}
             id={g.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}
-            className="card scroll-mt-20 p-5 target:rounded-2xl target:bg-blue-500/[0.06]"
+            className="card scroll-mt-20 p-5 target:rounded-2xl target:bg-violet-400/[0.06]"
           >
             <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">{g.title}</h3>
             <ul className="space-y-0.5">
@@ -188,7 +191,7 @@ export default function ExecutiveDashboard() {
                         <Link
                           key={t.href}
                           href={`/executive/${t.href}`}
-                          className="rounded-md bg-slate-900/[0.04] px-2 py-0.5 text-xs text-slate-600 hover:bg-blue-600 hover:text-white"
+                          className="rounded-md bg-slate-900/[0.04] px-2 py-0.5 text-xs text-slate-600 hover:bg-violet-500 hover:text-white"
                         >
                           {t.label}
                         </Link>
@@ -215,5 +218,63 @@ export default function ExecutiveDashboard() {
         ))}
       </div>
     </div>
+  );
+}
+
+/** cash coming in and going out this week and this month, from the forecast */
+function CashOutlook() {
+  const { data } = useStore();
+  const f = useMemo(() => cashForecast(data), [data]);
+  const cols = [
+    { label: "This week", t: f.horizons.week },
+    { label: "This month", t: f.horizons.month },
+  ];
+  return (
+    <Link
+      href="/executive/cash-forecast"
+      className="card group block transition hover:-translate-y-0.5 hover:shadow-lg"
+      aria-label="Open the cash flow forecast"
+    >
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div>
+          <h3 className="flex items-center gap-2 font-semibold text-slate-900">
+            <span className="h-4 w-1 rounded-full bg-gradient-to-b from-rose-400 via-violet-400 to-teal-400" />
+            Cash flow forecast
+          </h3>
+          <p className="pl-3 text-xs text-slate-500">
+            Invoices and bills by due date, plus counter sales and running costs at the recent rate
+          </p>
+        </div>
+        <span className="flex items-center gap-1 text-sm font-medium text-violet-700">
+          Open <ArrowRight size={14} className="transition group-hover:translate-x-0.5" />
+        </span>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {cols.map(({ label, t }) => (
+          <div
+            key={label}
+            className="rounded-2xl bg-gradient-to-br from-violet-50/80 via-white to-teal-50/60 p-4 ring-1 ring-violet-100"
+          >
+            <p className="text-xs font-semibold uppercase tracking-wider text-violet-500">{label}</p>
+            <div className="mt-2 grid grid-cols-3 gap-3">
+              <div>
+                <p className="text-xs text-slate-500">Coming in</p>
+                <p className="text-lg font-semibold tabular-nums text-teal-700">{fmtMoney(t.cashIn)}</p>
+              </div>
+              <div>
+                <p className="text-xs text-slate-500">Going out</p>
+                <p className="text-lg font-semibold tabular-nums text-rose-600">{fmtMoney(t.cashOut)}</p>
+              </div>
+              <div>
+                <p className="text-xs text-slate-500">Cash at the end</p>
+                <p className="text-lg font-semibold tabular-nums text-slate-900">
+                  {fmtMoney(f.cashNow + t.net)}
+                </p>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </Link>
   );
 }

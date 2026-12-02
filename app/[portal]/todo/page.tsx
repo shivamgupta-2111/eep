@@ -69,7 +69,7 @@ export default function TodoPage() {
     );
   };
   const reject = (id: string) => {
-    run((d) => decideApproval(d, user!, id, false, "Rejected from the To-do list"));
+    run((d) => decideApproval(d, user!, id, false, "Rejected from the Action Centre list"));
     setFlash({ ok: true, text: "Rejected." });
   };
 
@@ -79,7 +79,7 @@ export default function TodoPage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        title="To-do"
+        title="Action Centre"
         subtitle="Everything waiting for you, with the button that does it. Tick several to do them in one go."
       />
 
@@ -98,7 +98,7 @@ export default function TodoPage() {
 
       {!total && (
         <div className="grid place-items-center py-20 text-center">
-          <PartyPopper size={40} className="text-blue-500" />
+          <PartyPopper size={40} className="text-violet-500" />
           <p className="mt-3 text-lg font-semibold">All caught up</p>
           <p className="text-sm text-slate-500">Nothing is waiting for you right now.</p>
         </div>
@@ -138,7 +138,7 @@ export default function TodoPage() {
                 />
               )}
               <h3 className="flex items-center gap-2 font-semibold text-slate-900">
-                <span className="h-4 w-1 rounded-full bg-gradient-to-b from-blue-500 to-indigo-500" />
+                <span className="h-4 w-1 rounded-full bg-gradient-to-b from-violet-400 to-rose-300" />
                 {g.title}
                 <span className="rounded-full bg-slate-900/[0.06] px-2 text-xs font-medium text-slate-600">
                   {rows.length}
@@ -173,7 +173,7 @@ export default function TodoPage() {
                       />
                     )}
                     <Link href={`${base}/${r.href}`} className="min-w-0 flex-1">
-                      <p className="flex items-center gap-2 truncate text-sm font-medium text-slate-800 group-hover:text-blue-700">
+                      <p className="flex items-center gap-2 truncate text-sm font-medium text-slate-800 group-hover:text-violet-700">
                         {r.urgent && (
                           <span className="h-2 w-2 shrink-0 rounded-full bg-red-500" title="Urgent" />
                         )}

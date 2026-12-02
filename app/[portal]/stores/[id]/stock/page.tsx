@@ -113,9 +113,9 @@ export default function StoreStockPage() {
                 <tr>
                   <th className="th">Return</th>
                   <th className="th">Sent</th>
-                  <th className="th">Items</th>
-                  <th className="th">Reason</th>
-                  <th className="th text-right">Value</th>
+                  <th className="th">Line Items</th>
+                  <th className="th">Reason Code</th>
+                  <th className="th text-right">Value ($)</th>
                   <th className="th">Status</th>
                 </tr>
               </thead>
@@ -163,11 +163,11 @@ export default function StoreStockPage() {
             <table className="rtable min-w-full text-sm">
               <thead>
                 <tr>
-                  <th className="th">Entry</th>
-                  <th className="th">When</th>
-                  <th className="th">Items</th>
-                  <th className="th">Reason</th>
-                  <th className="th text-right">Value lost</th>
+                  <th className="th">Entry Type</th>
+                  <th className="th">Timestamp</th>
+                  <th className="th">Line Items</th>
+                  <th className="th">Reason Code</th>
+                  <th className="th text-right">Write-off Value</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -202,11 +202,11 @@ export default function StoreStockPage() {
           <table className="rtable min-w-full text-sm">
             <thead>
               <tr>
-                <th className="th">Date</th>
-                <th className="th">Item</th>
-                <th className="th">What happened</th>
-                <th className="th text-right">Qty</th>
-                <th className="th">Reference</th>
+                <th className="th">Posting Date</th>
+                <th className="th">SKU / Item</th>
+                <th className="th">Event Details</th>
+                <th className="th text-right">Quantity</th>
+                <th className="th">Reference No.</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

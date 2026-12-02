@@ -11,20 +11,23 @@ import { recs } from "@/lib/erp/ledger";
 import LinkInput from "@/components/erp/LinkInput";
 import { AreaChartBox, BarChartBox, LineChartBox } from "@/components/charts";
 import { Card, NoAccess, PageHeader } from "@/components/ui";
+import { FullViewButton, openFullView, readFullViewState, useFullView } from "@/components/FullView";
+import { heading } from "@/lib/headings";
+import { Maximize2 } from "lucide-react";
 import { downloadCsv, fmtDate } from "@/lib/utils";
 
 const MONEY = (n: number) => {
   if (n === undefined || n === null || Number.isNaN(n)) return "";
   const v = Math.round(n * 100) / 100;
   if (Math.abs(v) < 0.005) return "–";
-  const s = Math.abs(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const s = Math.abs(v).toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return v < 0 ? `(${s})` : s;
 };
 
 function cellText(c: Col, v: unknown): string {
   if (v === undefined || v === null || v === "") return "";
   if (c.type === "money") return MONEY(Number(v));
-  if (c.type === "number") return Number(v).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  if (c.type === "number") return Number(v).toLocaleString("en-CA", { maximumFractionDigits: 2 });
   if (c.type === "percent") return `${Number(v).toFixed(1)}%`;
   if (c.type === "date") return fmtDate(String(v));
   return String(v);
@@ -38,8 +41,10 @@ export default function ReportPage() {
     const base: Record<string, string> = { ...defaultFilters(), groupBy: def?.groupByOptions?.[0] ?? "" };
     if (typeof window !== "undefined")
       new URLSearchParams(window.location.search).forEach((v, k) => (base[k] = v));
-    return base;
+    delete base.full;
+    return { ...base, ...(readFullViewState() as Record<string, string>) };
   });
+  const full = useFullView();
   const [limit, setLimit] = useState(300);
 
   const res = useMemo(() => (def ? def.run(data, f) : null), [def, data, f]);
@@ -247,6 +252,7 @@ export default function ReportPage() {
             <button className="btn-ghost" onClick={() => window.print()}>
               <Printer size={16} /> Print
             </button>
+            <FullViewButton state={f} />
           </>
         }
       />
@@ -285,7 +291,10 @@ export default function ReportPage() {
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="pin-first min-w-full">
+          <table
+            className={`pin-first min-w-full ${!full && r.columns.length > 7 ? "tbl-basic" : ""}`}
+            data-keep={!full && r.columns.length > 7 ? 5 : undefined}
+          >
             <thead className="grid-head sticky top-0 bg-slate-50">
               <tr>
                 {r.columns.map((c) => (
@@ -294,13 +303,21 @@ export default function ReportPage() {
                     className={`th ${c.type && c.type !== "text" && c.type !== "date" ? "text-right" : ""}`}
                     style={{ minWidth: c.width }}
                   >
-                    {c.label}
+                    {heading(c.label)}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {r.rows.slice(0, limit).map((row, i) => (
+              {(full
+                ? r.rows.slice(0, limit)
+                : r.rows.length <= 8
+                  ? r.rows
+                  : [
+                      ...r.rows.slice(0, 7),
+                      ...(r.rows[r.rows.length - 1]?._bold ? [r.rows[r.rows.length - 1]] : []),
+                    ]
+              ).map((row, i) => (
                 <tr key={i} className={row._bold ? "bg-slate-50/70" : "hover:bg-slate-50"}>
                   {r.columns.map((c, ci) => {
                     const v = row[c.key];
@@ -336,7 +353,18 @@ export default function ReportPage() {
           <p className="p-8 text-center text-sm text-slate-500">Nothing for these filters.</p>
         )}
       </div>
-      {r.rows.length > limit && (
+      {!full && (r.rows.length > 8 || r.columns.length > 7) && (
+        <div className="table-foot no-print -mt-3">
+          <span>
+            Showing {r.rows.length <= 8 ? r.rows.length : 7} of {r.rows.length.toLocaleString("en-CA")} rows
+            {r.columns.length > 7 && <> · {r.columns.length - 6} more columns</>}
+          </span>
+          <button type="button" className="table-foot-btn" onClick={() => openFullView(f)}>
+            <Maximize2 size={14} /> Open full view
+          </button>
+        </div>
+      )}
+      {full && r.rows.length > limit && (
         <button className="btn-ghost mx-auto block" onClick={() => setLimit(limit + 500)}>
           Show more ({r.rows.length - limit} rows left)
         </button>

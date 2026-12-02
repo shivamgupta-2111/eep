@@ -2,6 +2,7 @@
 // A bill that would take them over the limit is stopped, and overdue bills can be chased on WhatsApp.
 
 import type { ErpData } from "@/lib/types";
+import { fmtMoney } from "@/lib/utils";
 import { outstanding, recs, round2 } from "./ledger";
 import type { Rec, Row } from "./types";
 
@@ -75,13 +76,13 @@ export function creditBlock(d: ErpData, customer: string, billAmount: number): s
   const c = creditOf(d, customer);
   if (!c || c.limit <= 0) return null;
   if (c.due + billAmount <= c.limit) return null;
-  const fmt = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
+  const fmt = (n: number) => fmtMoney(n);
   return `${customer} is over their credit limit: ${fmt(c.due)} already due + this bill ${fmt(billAmount)} is more than the ${fmt(c.limit)} limit. Take a payment first, or raise their limit on the customer page (Credit control).`;
 }
 
 /** a ready-to-send WhatsApp reminder (opens WhatsApp with the text filled in) */
 export function reminderLink(r: CreditRow, firm: string) {
-  const fmt = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
+  const fmt = (n: number) => fmtMoney(n);
   const lines = r.bills
     .slice(0, 6)
     .map(
@@ -105,13 +106,15 @@ export function waLink(phone: string, text: string) {
 }
 
 /** a bill as a WhatsApp message: items, total and how it was paid */
-export function billText(firm: string, bill: Rec) {
-  const fmt = (n: number) => "₹" + Number(n ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+export function billText(firm: string, bill: Rec, pointsName = "Maple Points") {
+  const fmt = (n: number) => "$" + Number(n ?? 0).toLocaleString("en-CA", { maximumFractionDigits: 2 });
   const rows = (bill.rows ?? []).map(
     (r: Row) =>
       `• ${r.itemName ?? r.itemCode} × ${r.qty}${r.discountPct ? ` (-${+Number(r.discountPct).toFixed(1)}%)` : ""} = ${fmt(r.netAmount ?? r.amount)}`,
   );
-  const paid = (bill.payments ?? []).map((p: Row) => `${p.mode} ${fmt(p.amount)}`).join(", ");
+  const paid = (bill.payments ?? [])
+    .map((p: Row) => `${p.mode === "Points" ? pointsName : p.mode} ${fmt(p.amount)}`)
+    .join(", ");
   const total = bill.roundedTotal || bill.grandTotal;
   return [
     `*${firm}*`,
@@ -122,6 +125,9 @@ export function billText(firm: string, bill: Rec) {
     bill.discountAmount ? `Discount: -${fmt(bill.discountAmount)}` : "",
     `*Total: ${fmt(total)}*`,
     paid ? `Paid: ${paid}` : bill.outstandingAmount ? `Due: ${fmt(bill.outstandingAmount)}` : "",
+    bill.loyaltyMember && !bill.isReturn
+      ? `${pointsName}: +${bill.pointsEarned ?? 0} earned${bill.pointsRedeemed ? `, ${bill.pointsRedeemed} used` : ""} · balance ${bill.pointsBalance ?? "—"}`
+      : "",
     "",
     "Thank you for shopping with us!",
   ]

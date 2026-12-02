@@ -12,30 +12,35 @@ export const daysUntil = (iso: string) =>
   Math.round((new Date(iso + "T00:00:00").getTime() - today().getTime()) / DAY);
 
 export const fmtDate = (iso: string) =>
-  new Date(iso.length === 10 ? iso + "T00:00:00" : iso).toLocaleDateString("en-IN", {
+  new Date(iso.length === 10 ? iso + "T00:00:00" : iso).toLocaleDateString("en-CA", {
     day: "2-digit",
     month: "short",
     year: "numeric",
   });
 
 export const fmtDateTime = (iso: string) =>
-  new Date(iso).toLocaleString("en-IN", {
+  new Date(iso).toLocaleString("en-CA", {
     day: "2-digit",
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
   });
 
-export function fmtMoney(n: number, currency = "₹") {
+export const CURRENCY = "$";
+
+/** $1,234 · $12.50 · $245.3K · $1.25M */
+export function fmtMoney(n: number, currency = CURRENCY) {
   const abs = Math.abs(n);
   let s: string;
-  if (abs >= 1e7) s = (abs / 1e7).toFixed(2) + " Cr";
-  else if (abs >= 1e5) s = (abs / 1e5).toFixed(2) + " L";
-  else s = abs.toLocaleString("en-IN", { maximumFractionDigits: 0 });
+  if (abs >= 1e6) s = (abs / 1e6).toFixed(2) + "M";
+  else if (abs >= 1e5) s = (abs / 1e3).toFixed(1) + "K";
+  else if (abs >= 1000 || Number.isInteger(Math.round(abs * 100) / 100))
+    s = abs.toLocaleString("en-CA", { maximumFractionDigits: 0 });
+  else s = abs.toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return (n < 0 ? "-" : "") + currency + s;
 }
 
-export const fmtNum = (n: number) => n.toLocaleString("en-IN", { maximumFractionDigits: 0 });
+export const fmtNum = (n: number) => n.toLocaleString("en-CA", { maximumFractionDigits: 0 });
 
 export const totalQty = (i: GroceryItem) => i.storeQty + i.shelfQty;
 export const isLow = (i: GroceryItem) => totalQty(i) <= i.reorderLevel;
@@ -46,19 +51,19 @@ export const rawExpiry = (r: RawImport) =>
 export const SECTION_META: Record<Section, { label: string; color: string; href: string; blurb: string }> = {
   grocery: {
     label: "Grocery",
-    color: "#0d9488",
+    color: "#3cc6b4",
     href: "grocery",
     blurb: "Stock, shelf items, expiry, backlog & suspicious activity",
   },
   "bright-idea": {
     label: "Bright Idea",
-    color: "#4f46e5",
+    color: "#9585f2",
     href: "bright-idea",
     blurb: "Products by supplier & region with low-quantity alerts",
   },
   "raw-material": {
     label: "Raw Material",
-    color: "#0284c7",
+    color: "#6cb8ef",
     href: "raw-material",
     blurb: "Unprocessed food — grain, pulse, vegetables, meat. Import & export",
   },
@@ -106,3 +111,13 @@ export function downloadCsv(filename: string, rows: Record<string, unknown>[]) {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+/**
+ * Sample data was first written in rupees. usd() turns one of those amounts into
+ * dollars (about ₹60 = $1) with cents; usdR() gives a round figure for things like
+ * rent, salaries and opening balances.
+ */
+export const FX_INR_PER_USD = 60;
+export const usd = (inr: number) => Math.round((inr / FX_INR_PER_USD) * 100) / 100;
+export const usdR = (inr: number, step = 10) =>
+  Math.max(step, Math.round(inr / FX_INR_PER_USD / step) * step);

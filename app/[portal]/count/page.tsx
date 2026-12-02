@@ -170,12 +170,12 @@ export default function StockCountPage() {
           <Table
             head={
               <tr>
-                <th className="th">When</th>
+                <th className="th">Timestamp</th>
                 <th className="th">Location</th>
-                {isAdmin && <th className="th">Counted by</th>}
-                <th className="th text-right">Items</th>
-                <th className="th text-right">Differences</th>
-                <th className="th">Accuracy</th>
+                {isAdmin && <th className="th">Counted By</th>}
+                <th className="th text-right">Line Items</th>
+                <th className="th text-right">Variances</th>
+                <th className="th">Count Accuracy</th>
               </tr>
             }
           >
@@ -208,10 +208,10 @@ export default function StockCountPage() {
               <table className="rtable stack min-w-full">
                 <thead>
                   <tr>
-                    <th className="th pl-0">Item</th>
-                    <th className="th text-right">System</th>
-                    <th className="th text-right">Counted</th>
-                    <th className="th text-right">Diff</th>
+                    <th className="th pl-0">SKU / Item</th>
+                    <th className="th text-right">Book Qty</th>
+                    <th className="th text-right">Physical Count</th>
+                    <th className="th text-right">Variance</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
