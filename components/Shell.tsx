@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AppWindow,
   PackagePlus,
@@ -504,6 +504,13 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
   const [fly, setFly] = useState<string | null>(null);
   const [bellOpen, setBellOpen] = useState(false);
   const [flyTop, setFlyTop] = useState(120);
+  const [flyAnchor, setFlyAnchor] = useState(120);
+  const flyRef = useRef<HTMLDivElement>(null);
+  // open the flyout level with the item; only move it up if it would run off the bottom
+  useLayoutEffect(() => {
+    const h = flyRef.current?.offsetHeight ?? 0;
+    setFlyTop(Math.max(8, Math.min(flyAnchor - 12, window.innerHeight - h - 8)));
+  }, [fly, flyAnchor]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alerts = useAlerts();
 
@@ -641,23 +648,36 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
                 items: [
                   { label: "Dashboard", href: base, icon: LayoutDashboard },
                   { label: "To-do", href: `${base}/todo`, icon: Inbox, badge: todoCount },
+                  { label: "Warehouse", href: `${base}/warehouse`, icon: Warehouse, menu: "warehouse" },
+                ],
+              },
+              { title: "ERP", items: moduleItems },
+              {
+                title: "Operations",
+                items: [
+                  { label: "Sales trends", href: `${base}/trends`, icon: TrendingUp },
+                  { label: "Credit control", href: `${base}/credit`, icon: CreditCard, badge: overLimit },
+                  { label: "Stock ageing", href: `${base}/stock-ageing`, icon: Hourglass },
+                  { label: "Stores & dispatch", href: `${base}/stores`, icon: Truck, badge: openTransfers },
+                  { label: "Buy stock", href: `${base}/reorder`, icon: ShoppingCart, badge: mustBuy },
+                  { label: "Point of Sale", href: `${base}/pos`, icon: Store },
+                  { label: "Approvals", href: `${base}/approvals`, icon: ShieldCheck, badge: pendingApprovals },
+                  { label: "Stock counts", href: `${base}/count`, icon: ClipboardCheck },
+                  { label: "Scan & labels", href: `${base}/labels`, icon: ScanLine },
                 ],
               },
               {
-                title: "Workspaces",
-                items: WORKSPACES.map((w) => ({
-                  label: w.label,
-                  href: `${base}/w/${w.key}`,
-                  icon: WS_ICON[w.key],
-                  menu: workspaceGroups(w, role),
-                  badge: {
-                    sell: overLimit,
-                    buy: mustBuy,
-                    stock: openTransfers,
-                    money: 0,
-                    team: pendingApprovals + unreadNotes,
-                  }[w.key],
-                })),
+                title: "Team",
+                items: [
+                  { label: "Rep performance", href: `${base}/performance`, icon: Gauge },
+                  { label: "Daily tasks", href: `${base}/tasks`, icon: CheckSquare },
+                  {
+                    label: "Shift handover",
+                    href: `${base}/handover`,
+                    icon: MessageSquareText,
+                    badge: unreadNotes,
+                  },
+                ],
               },
             ]
           : [
@@ -934,12 +954,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
                     key={n.label}
                     className="relative"
                     onMouseEnter={(e) => {
-                      setFlyTop(
-                        Math.max(
-                          8,
-                          Math.min(e.currentTarget.getBoundingClientRect().top - 8, window.innerHeight - 520),
-                        ),
-                      );
+                      setFlyAnchor(e.currentTarget.getBoundingClientRect().top);
                       open(n.label);
                     }}
                     onMouseLeave={close}
@@ -964,6 +979,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
                     {on && (
                       <div
                         className={`fixed z-50 hidden pl-3 lg:block ${mini ? "left-[76px]" : "left-64"}`}
+                        ref={flyRef}
                         style={{ top: flyTop }}
                         onMouseEnter={() => open(n.label)}
                         onMouseLeave={close}

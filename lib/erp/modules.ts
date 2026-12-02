@@ -51,25 +51,23 @@ export const MODULES: ModuleDef[] = [
     color: "#1e40af",
     blurb: "Invoices, payments, journal entries, banking, GST and budgets",
     groups: [
-      { title: "Transactions", links: [doc("sales-invoice"), doc("payment-entry"), doc("journal-entry")] },
       {
-        title: "Banking & setup",
+        title: "Entries & setup",
         links: [
-          hub("Banking", [
+          hub("Invoices & payments", [doc("sales-invoice"), doc("payment-entry"), doc("journal-entry")]),
+          hub("Banking & GST", [
             page("Bank Reconciliation", "banking", ["admin"]),
             doc("bank-account"),
             doc("bank-transaction"),
-          ]),
-          hub("GST & budgets", [
             rep("gst-summary"),
-            rep("budget-variance"),
-            doc("budget"),
             doc("tax-template"),
           ]),
-          hub("Accounts & cost centers", [
+          hub("Accounts & budgets", [
             page("Chart of Accounts", "accounting/chart", ["admin"]),
             page("Accounts overview", "accounts", ["admin"]),
             doc("cost-center"),
+            doc("budget"),
+            rep("budget-variance"),
           ]),
         ],
       },
@@ -81,10 +79,15 @@ export const MODULES: ModuleDef[] = [
             rep("balance-sheet"),
             rep("cash-flow"),
             rep("consolidated", "Consolidated Statement"),
+            rep("profitability"),
           ]),
-          hub("Ledgers", [rep("general-ledger"), rep("trial-balance"), rep("trial-balance-party")]),
-          hub("Receivables & payables", [rep("accounts-receivable"), rep("accounts-payable")]),
-          rep("profitability"),
+          hub("Ledgers & dues", [
+            rep("general-ledger"),
+            rep("trial-balance"),
+            rep("trial-balance-party"),
+            rep("accounts-receivable"),
+            rep("accounts-payable"),
+          ]),
         ],
       },
     ],
@@ -104,8 +107,14 @@ export const MODULES: ModuleDef[] = [
             doc("store"),
             rep("store-transfers"),
           ]),
-          hub("Stock moves", [doc("stock-entry"), doc("stock-reconciliation"), doc("landed-cost-voucher")]),
-          hub("Deliveries", [doc("delivery-note"), doc("pick-list"), doc("packing-slip")]),
+          hub("Moves & deliveries", [
+            doc("stock-entry"),
+            doc("stock-reconciliation"),
+            doc("landed-cost-voucher"),
+            doc("delivery-note"),
+            doc("pick-list"),
+            doc("packing-slip"),
+          ]),
           hub("Warehouses, serials & batches", [doc("warehouse"), doc("serial-no"), doc("batch")]),
         ],
       },
@@ -117,8 +126,6 @@ export const MODULES: ModuleDef[] = [
             rep("stock-ledger"),
             rep("stock-projected-qty"),
             rep("stock-analytics"),
-          ]),
-          hub("Stock ageing & dead stock", [
             page("Ageing & dead stock", "stock-ageing", ["admin", "executive"]),
             rep("stock-ageing", "Ageing by warehouse"),
           ]),
@@ -135,23 +142,20 @@ export const MODULES: ModuleDef[] = [
       {
         title: "Purchasing",
         links: [
-          page("Buy stock (reorder)", "reorder", ["admin"]),
-          hub("Purchase orders & receipts", [
+          hub("Orders & receipts", [
+            page("Buy stock (reorder)", "reorder", ["admin"]),
             page("Purchase Orders", "purchase-orders", ["admin"]),
             doc("purchase-receipt"),
-          ]),
-          hub("Requests & quotes", [
             doc("material-request"),
             doc("supplier-quotation"),
             rep("supplier-quotation-comparison"),
           ]),
-          page("Suppliers", "suppliers", ["admin"]),
-        ],
-      },
-      {
-        title: "Items & reports",
-        links: [
-          hub("Items & prices", [doc("item"), doc("item-group"), doc("price-list")]),
+          hub("Suppliers & items", [
+            page("Suppliers", "suppliers", ["admin"]),
+            doc("item"),
+            doc("item-group"),
+            doc("price-list"),
+          ]),
           hub("Purchase reports", [
             rep("purchase-analytics"),
             rep("purchase-register"),
@@ -168,27 +172,25 @@ export const MODULES: ModuleDef[] = [
     blurb: "Customers, quotations, invoices, deliveries and the shop counter (POS)",
     groups: [
       {
-        title: "Sales",
+        title: "Selling",
         links: [
-          doc("sales-invoice"),
-          doc("customer"),
-          hub("Quotations & deliveries", [doc("quotation"), doc("delivery-note")]),
-          page("POS terminal", "pos", ["admin", "rep"]),
-          hub("POS bills & shifts", [
+          hub("Invoices & customers", [
+            doc("sales-invoice"),
+            doc("customer"),
+            doc("quotation"),
+            doc("delivery-note"),
+          ]),
+          hub("Counter (POS)", [
+            page("POS terminal", "pos", ["admin", "rep"]),
             doc("pos-invoice"),
             doc("pos-opening-entry", "Shift openings"),
             doc("pos-closing-entry", "Shift closings"),
             doc("pos-profile"),
           ]),
-        ],
-      },
-      {
-        title: "Items & reports",
-        links: [
           hub("Items, prices & offers", [doc("item"), doc("item-group"), doc("price-list"), doc("scheme")]),
-          page("Sales trends", "trends", ["admin", "executive"]),
-          page("Credit control", "credit", ["admin", "executive"]),
           hub("Sales reports", [
+            page("Sales trends", "trends", ["admin", "executive"]),
+            page("Credit control", "credit", ["admin", "executive"]),
             rep("sales-analytics"),
             rep("sales-register"),
             rep("pos-register"),
