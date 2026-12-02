@@ -97,7 +97,7 @@ export function ItemPicker({ onPick }: { onPick: (r: ItemRef) => void }) {
           onChange={(e) => setQ(e.target.value)}
         />
       </div>
-      <ul className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+      <ul className="mt-2 divide-y divide-slate-100 rounded-xl bg-slate-900/[0.035]">
         {list.map((i) => (
           <li key={i.ref.id}>
             <button
@@ -129,7 +129,7 @@ export function ItemPicker({ onPick }: { onPick: (r: ItemRef) => void }) {
 export function ItemCard({ info }: { info: ItemInfo }) {
   const d = info.expiry ? daysUntil(info.expiry) : null;
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
+    <div className="rounded-2xl bg-slate-900/[0.03] p-4">
       <div className="flex items-start gap-3">
         <span
           className="mt-1.5 h-3 w-3 shrink-0 rounded-full"

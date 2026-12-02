@@ -1,4 +1,5 @@
 "use client";
+import { isoDate } from "@/lib/utils";
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -16,7 +17,7 @@ import Receipt, { printReceipt, rs } from "@/components/pos/Receipt";
 import { ZReportModal } from "@/components/pos/CloseShiftModal";
 
 type Range = "today" | "7" | "30" | "month";
-const iso = (t: Date) => t.toISOString().slice(0, 10);
+const iso = (t: Date) => isoDate(t);
 
 export default function StoreSales() {
   const { id } = useParams<{ id: string }>();
@@ -329,7 +330,7 @@ export default function StoreSales() {
       <Modal open={!!bill} onClose={() => setBill(null)} title={bill?.name ?? ""}>
         {bill && (
           <>
-            <div className="max-h-[60vh] overflow-y-auto rounded-lg border border-slate-200 p-3">
+            <div className="max-h-[60vh] overflow-y-auto rounded-lg bg-slate-900/[0.035] p-3">
               <Receipt d={data} bill={bill} />
             </div>
             <button className="btn-ghost mt-3 w-full" onClick={printReceipt}>

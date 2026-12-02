@@ -15,7 +15,7 @@ import {
   type ShipmentStatus,
 } from "@/lib/types";
 import { Badge, Card, Field, Modal, NoAccess, PageHeader, StatCard, TabLinks, Table } from "@/components/ui";
-import { BarChartBox, LineChartBox, ShareBar } from "@/components/charts";
+import { BarChartBox, DonutChart, LineChartBox } from "@/components/charts";
 import { rawByCategory, rawMonthly, rawStock } from "@/lib/analytics";
 import {
   SECTION_META,
@@ -146,7 +146,7 @@ function Overview() {
           </Card>
         </div>
         <Card title="Stock on hand by category">
-          <ShareBar parts={balanceByCat.map((b) => ({ ...b, display: `${fmtNum(b.value)} kg` }))} />
+          <DonutChart unit="kg" centerLabel="On hand" data={balanceByCat} />
         </Card>
       </div>
       <div className="grid gap-6 lg:grid-cols-2">

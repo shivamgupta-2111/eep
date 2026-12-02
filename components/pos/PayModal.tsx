@@ -92,7 +92,7 @@ export default function PayModal({
           }
         }}
       >
-        <div className="rounded-xl bg-ink-900 px-5 py-4 text-white">
+        <div className="on-dark rounded-xl bg-ink-900 px-5 py-4 text-white">
           <p className="text-xs uppercase tracking-wider text-slate-300">
             {isReturn ? "To refund" : "To pay"}
           </p>

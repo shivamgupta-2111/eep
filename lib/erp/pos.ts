@@ -14,6 +14,7 @@ export interface CartLine {
   gstRate: number;
   uom: string;
   serialNos?: string;
+  scheme?: string; // the offer that set discountPct (not typed by hand)
 }
 
 export interface Cart {
@@ -24,6 +25,7 @@ export interface Cart {
   otherCustomer?: boolean; // a name typed in at the counter, not a saved customer
   isReturn?: boolean;
   returnAgainst?: string;
+  billScheme?: string; // the bill-slab offer behind billDiscountPct
 }
 
 export interface Payment {

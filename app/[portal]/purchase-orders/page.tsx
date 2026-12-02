@@ -17,7 +17,7 @@ export default function PurchaseOrders() {
   const { data, user, update } = useStore();
   const params = useSearchParams();
   const [filter, setFilter] = useState<Filter>((params.get("tab") as Filter) || "open");
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(params.get("new") === "1");
   const [viewId, setViewId] = useState<string | null>(params.get("po"));
   const [flash, setFlash] = useState("");
   const [receiving, setReceiving] = useState<PurchaseOrder | null>(null);
@@ -192,7 +192,7 @@ export default function PurchaseOrders() {
               <span>· Expected {fmtDate(view.expectedOn)}</span>
               {view.receivedOn && <span>· Delivered {fmtDate(view.receivedOn)}</span>}
             </div>
-            <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+            <div className="divide-y divide-slate-100 rounded-lg bg-slate-900/[0.035]">
               {view.lines.map((l, i) => (
                 <div key={i} className="flex items-center gap-3 px-3 py-2 text-sm">
                   <span className="min-w-0 flex-1 truncate">{l.name}</span>
@@ -383,7 +383,7 @@ function CreatePO({ onClose }: { onClose: () => void }) {
         </Field>
 
         {lines.length > 0 && (
-          <div className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+          <div className="divide-y divide-slate-100 rounded-lg bg-slate-900/[0.035]">
             {lines.map((l, i) => (
               <div key={l.refId} className="flex items-center gap-2 px-3 py-2">
                 <span className="min-w-0 flex-1 truncate text-sm">{l.name}</span>

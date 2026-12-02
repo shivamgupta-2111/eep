@@ -37,7 +37,7 @@ export default function LoginPage() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-ink-900 p-12 text-white lg:flex">
+      <div className="on-dark relative hidden flex-col justify-between overflow-hidden bg-ink-900 p-12 text-white lg:flex">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-lg bg-white/10">
             <BarChart3 size={20} />

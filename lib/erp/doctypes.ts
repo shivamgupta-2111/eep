@@ -24,6 +24,7 @@ import {
   totalItemQty,
   warehousesFor,
 } from "./ledger";
+import { creditBlock } from "./credit";
 import { FY_LABEL, FY_START } from "./seed";
 
 /* ---------- field definitions ---------- */
@@ -410,6 +411,9 @@ const SALES_INVOICE: DocType = {
   compute: computeTrade,
   validate: (d, r) => (!r.customer ? "Pick a customer" : needRows(r)),
   onSubmit: (d, r) => {
+    // credit control: no bill past the customer's limit (raise the limit on the customer to allow it)
+    const block = creditBlock(d, r.customer, r.grandTotal ?? 0);
+    if (block) return block;
     const gl: Parameters<typeof postGL>[1] = [];
     if (r.updateStock) {
       const c = stockOut(d, r, "Sales Invoice", r.customer);
@@ -3038,6 +3042,57 @@ const STORE: DocType = {
     { key: "warehouse", label: "Location" },
   ],
   defaults: () => ({ deliveryDays: 1, disabled: false }),
+  validate: (d, r) =>
+    !/^[A-Za-z0-9-]{2,10}$/.test(String(r.name ?? ""))
+      ? "Give the store a short code, e.g. S09"
+      : recs(d, "store").some((x) => x.id !== r.id && x.name === r.name)
+        ? `There's already a store with code ${r.name}`
+        : null,
+  // a new store gets everything it needs: its own stock location, a cash account and a POS counter
+  onSave: (d, r) => {
+    if (r.warehouse) return null;
+    const code = String(r.name).toUpperCase();
+    const wh = `WH-${code}`;
+    if (!recs(d, "warehouse").some((w) => w.id === wh))
+      recs(d, "warehouse").push({
+        id: wh,
+        name: wh,
+        warehouseName: r.storeName,
+        section: "store",
+        address: r.address ?? "",
+      });
+    r.warehouse = wh;
+    const cash = `cash-${code.toLowerCase()}`;
+    if (!d.erp.accounts.some((a) => a.id === cash))
+      d.erp.accounts.push({
+        id: cash,
+        name: `Cash - ${r.storeName}`,
+        number: `1115${recs(d, "store").length}`,
+        parent: d.erp.accounts.some((a) => a.id === "store-cash") ? "store-cash" : "current-assets",
+        isGroup: false,
+        rootType: "Asset",
+        accountType: "Cash",
+      });
+    if (!recs(d, "pos-profile").some((p) => p.storeId === r.id))
+      recs(d, "pos-profile").push({
+        id: `pos-${code.toLowerCase()}`,
+        name: `${String(r.storeName).replace(/ Store$/, "")} Counter`,
+        section: "all",
+        storeId: r.id,
+        warehouse: wh,
+        priceList: "Standard Selling",
+        customer: "Walk-in Customer",
+        maxDiscount: 5,
+        allowCredit: false,
+        disabled: false,
+        payments: [
+          { mode: "Cash", account: cash, isDefault: true },
+          { mode: "UPI", account: "hdfc", isDefault: false },
+          { mode: "Card", account: "hdfc", isDefault: false },
+        ],
+      });
+    return null;
+  },
   view: ["admin", "rep", "executive"],
   edit: ["admin"],
 };
@@ -3334,8 +3389,72 @@ const STORE_CASH = listOnly(
   ],
 );
 
+const SCHEME: DocType = {
+  key: "scheme",
+  label: "Scheme",
+  plural: "Schemes & offers",
+  module: "Selling",
+  submittable: false,
+  description:
+    "Offers applied by themselves at every POS counter: % off, ₹ off, buy X get Y free, bill slabs and happy hours.",
+  title: (r) => r.name,
+  fields: [
+    f("name", "Scheme name", "text", { required: true, wide: true }),
+    f("active", "Switched on", "check"),
+    f("kind", "Type of offer", "select", {
+      options: ["% off", "₹ off per unit", "Buy X get Y free", "% off the bill above"],
+    }),
+    f("appliesTo", "Applies to", "select", {
+      options: ["All items", "Section", "Item group", "Item"],
+      hidden: (r) => r.kind === "% off the bill above",
+    }),
+    f("section", "Section", "select", {
+      options: ["grocery", "bright-idea", "raw-material"],
+      hidden: (r) => r.appliesTo !== "Section" || r.kind === "% off the bill above",
+    }),
+    f("itemGroup", "Item group", "link", {
+      link: "item-group",
+      hidden: (r) => r.appliesTo !== "Item group" || r.kind === "% off the bill above",
+    }),
+    f("item", "Item", "link", {
+      link: "item",
+      hidden: (r) => r.appliesTo !== "Item" || r.kind === "% off the bill above",
+    }),
+    f("value", "Discount (% or ₹)", "number", { hidden: (r) => r.kind === "Buy X get Y free" }),
+    f("buyQty", "Buy (X)", "number", { hidden: (r) => r.kind !== "Buy X get Y free" }),
+    f("freeQty", "Get free (Y)", "number", { hidden: (r) => r.kind !== "Buy X get Y free" }),
+    f("minBill", "Bill above (₹)", "currency", { hidden: (r) => r.kind !== "% off the bill above" }),
+    f("validFrom", "From date", "date"),
+    f("validTo", "To date", "date"),
+    f("fromTime", "Happy hours from (HH:MM)", "text"),
+    f("toTime", "Happy hours to (HH:MM)", "text"),
+  ],
+  list: [
+    { key: "kind", label: "Offer" },
+    { key: "appliesTo", label: "On" },
+    { key: "value", label: "Value" },
+    { key: "validTo", label: "Until", date: true },
+  ],
+  defaults: () => ({ active: true, kind: "% off", appliesTo: "All items", value: 5 }),
+  validate: (_d, r) =>
+    !r.name
+      ? "Give the scheme a name"
+      : r.validFrom && r.validTo && r.validTo < r.validFrom
+        ? "The end date is before the start date"
+        : null,
+  status: (_d, r) =>
+    !r.active
+      ? { label: "Off", tone: "muted" }
+      : r.validTo && r.validTo < isoDate()
+        ? { label: "Ended", tone: "muted" }
+        : { label: "Live", tone: "good" },
+  view: ["admin", "rep", "executive"],
+  edit: ["admin"],
+};
+
 export const DOCTYPES: Record<string, DocType> = Object.fromEntries(
   [
+    SCHEME,
     SALES_INVOICE,
     PAYMENT_ENTRY,
     JOURNAL_ENTRY,

@@ -1,4 +1,5 @@
 "use client";
+import { isoDate } from "@/lib/utils";
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -16,7 +17,7 @@ import {
   topParties,
 } from "@/lib/erp/kpis";
 import { REPORTS, defaultFilters } from "@/lib/erp/reports";
-import { BarChartBox } from "@/components/charts";
+import { BarChartBox, DonutChart, topSlices } from "@/components/charts";
 import { Badge, Card, NoAccess, PageHeader, StatCard } from "@/components/ui";
 import { fmtDate, fmtDateTime, fmtMoney } from "@/lib/utils";
 import { item } from "@/lib/erp/ledger";
@@ -89,11 +90,11 @@ export default function Workspace() {
           </div>
           <div className="grid gap-5 lg:grid-cols-2">
             <Card title="Value by warehouse">
-              <BarChartBox
-                data={k.byWarehouse}
-                xKey="warehouse"
+              <DonutChart
                 money
-                series={[{ key: "value", label: "Value", color: "#1baf7a" }]}
+                side
+                centerLabel="Stock value"
+                data={topSlices(k.byWarehouse.map((w) => ({ label: w.warehouse, value: w.value })))}
               />
             </Card>
             <Card title="Stock in vs out" subtitle="Value moved per month">
@@ -130,7 +131,7 @@ export default function Workspace() {
                       {b.name}
                     </Link>
                     <span className="truncate text-slate-500">{item(data, b.itemCode)?.itemName}</span>
-                    <Badge tone={b.expiryDate < new Date().toISOString().slice(0, 10) ? "danger" : "warn"}>
+                    <Badge tone={b.expiryDate < isoDate() ? "danger" : "warn"}>
                       {fmtDate(b.expiryDate)}
                     </Badge>
                   </li>
@@ -281,11 +282,39 @@ export default function Workspace() {
       {showStats && body}
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
         {groups.map((g) => (
-          <section key={g.title} className="card p-5">
+          <section
+            key={g.title}
+            id={g.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}
+            className="card scroll-mt-20 p-5 target:rounded-2xl target:bg-blue-500/[0.06]"
+          >
             <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">{g.title}</h3>
             <ul className="space-y-0.5">
               {g.links.map((l) => {
                 const Icon = l.kind === "report" ? BarChart3 : l.kind === "doc" ? LayoutList : FileText;
+                if (l.tabs)
+                  return (
+                    <li key={l.href} className="py-1">
+                      <Link
+                        href={`/${portal}/${l.href}`}
+                        className="flex items-center gap-2.5 rounded-lg px-2 py-1 text-sm font-medium text-slate-800 hover:bg-slate-50"
+                      >
+                        <LayoutList size={15} className="text-slate-400" />
+                        {l.label}
+                      </Link>
+                      {/* everything inside, one click each */}
+                      <div className="mt-1 flex flex-wrap gap-1 pl-8">
+                        {l.tabs.map((t) => (
+                          <Link
+                            key={t.href}
+                            href={`/${portal}/${t.href}`}
+                            className="rounded-md bg-slate-900/[0.04] px-2 py-0.5 text-xs text-slate-600 hover:bg-blue-600 hover:text-white"
+                          >
+                            {t.label}
+                          </Link>
+                        ))}
+                      </div>
+                    </li>
+                  );
                 return (
                   <li key={l.href}>
                     <Link

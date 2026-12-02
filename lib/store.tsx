@@ -3,6 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ErpAction, ErpData, Role, Section, User } from "./types";
 import { buildSeed } from "./seed";
+import { seedSchemes } from "./erp/schemes";
+import { keepDemoFresh } from "./erp/demoTopUp";
 import { performAction, pushActivity, submitInDraft } from "./actions";
 
 const DATA_KEY = "erp-data-v6";
@@ -59,6 +61,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         // the executive was renamed; fix data saved before that
         for (const u of d.users) if (u.name === "Rajesh Sharma") u.name = "Vikram Mehta";
         if (d.settings.ownerName === "Rajesh Sharma") d.settings.ownerName = "Vikram Mehta";
+        // offers came later: give older saved data the starter schemes
+        if (!d.erp.records.scheme) seedSchemes(d);
+        // demo data: trade the days since it was last opened, so "this month" is never empty
+        keepDemoFresh(d);
         setData(d);
       }
       const remembered = readLast();

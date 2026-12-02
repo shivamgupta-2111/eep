@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
-  AlertTriangle,
   ArrowDownToLine,
   ArrowUpFromLine,
   Boxes,
@@ -15,15 +14,21 @@ import {
   MessageSquareText,
   PenLine,
   ScanLine,
-  ShieldAlert,
   ShieldCheck,
   TrendingUp,
   Truck,
+  MessageCircle,
 } from "lucide-react";
 import MyRequests from "@/components/MyRequests";
 import ExecutiveDashboard from "@/components/erp/ExecutiveDashboard";
 import StoreView from "@/components/stores/StoreView";
-import { storeOfUser } from "@/lib/erp/stores";
+import { isOpen, storeOfUser, storeSummary, stores, transfers } from "@/lib/erp/stores";
+import { daySummary } from "@/lib/erp/trends";
+import { DASH_PERIODS, dashData, type DashFilter } from "@/lib/erp/dashboard";
+import { useRouter } from "next/navigation";
+import { waLink } from "@/lib/erp/credit";
+import { ChangeChip, MoverList } from "@/components/TrendBits";
+import TargetGauges from "@/components/TargetGauges";
 
 function StoreHome() {
   const { data, user } = useStore();
@@ -35,10 +40,19 @@ import { Progress } from "@/components/PerformanceView";
 import { poOverdue, poValue, repStats } from "@/lib/perf";
 import { useStore } from "@/lib/store";
 import { Badge, Card, PageHeader, StatCard } from "@/components/ui";
-import { AreaChartBox, BarChartBox, ShareBar } from "@/components/charts";
-import { groceryByCategory, monthlyTxn, rawByCategory, stockValues } from "@/lib/analytics";
-import { SECTION_META, daysUntil, fmtDateTime, fmtMoney, fmtNum, isLow, totalQty } from "@/lib/utils";
-import { useAlerts } from "@/components/Shell";
+import { AreaChartBox, BarChartBox, DonutChart, topSlices } from "@/components/charts";
+import { groceryByCategory, rawByCategory, stockValues } from "@/lib/analytics";
+import {
+  SECTION_META,
+  daysUntil,
+  fmtDate,
+  fmtDateTime,
+  fmtMoney,
+  fmtNum,
+  isLow,
+  isoDate,
+  totalQty,
+} from "@/lib/utils";
 
 export default function DashboardPage() {
   const { user } = useStore();
@@ -48,14 +62,43 @@ export default function DashboardPage() {
 
 function Dashboard() {
   const { data, user } = useStore();
-  const alerts = useAlerts();
+  const storeMoves = transfers(data).filter(isOpen);
+  const router = useRouter();
+  // (11) one filter bar drives every chart and number below it
+  const [filter, setFilter] = useState<DashFilter>({
+    period: "mtd",
+    from: "",
+    to: "",
+    section: "all",
+    store: "all",
+  });
+  const dd = useMemo(() => dashData(data, filter), [data, filter]);
+  const periodLabel =
+    filter.period === "custom"
+      ? `${fmtDate(dd.cur.from)} – ${fmtDate(dd.cur.to)}`
+      : DASH_PERIODS.find((p) => p.id === filter.period)!.label;
+  // the exact dates behind the period, shown on every card
+  const dates =
+    dd.cur.from === dd.cur.to ? fmtDate(dd.cur.from) : `${fmtDate(dd.cur.from)} – ${fmtDate(dd.cur.to)}`;
+  const storeStats = useMemo(
+    () =>
+      stores(data).map((st) => {
+        const sum = storeSummary(data, st);
+        return {
+          name: String(st.storeName ?? st.name).replace(/ Store$/, ""),
+          sales: sum.salesWeek,
+          stock: sum.stockValue,
+        };
+      }),
+    [data],
+  );
+  const transitValue = storeMoves
+    .filter((t) => t.stage === "In transit")
+    .reduce((s, t) => s + Number(t.totalValue ?? 0), 0);
   const isAdmin = user!.role === "admin";
   const base = `/${user!.role}`;
   const can = (s: string) => user!.sections.includes(s as never);
 
-  const monthly = useMemo(() => monthlyTxn(data.transactions, 6), [data.transactions]);
-  const thisM = monthly[monthly.length - 1];
-  const prevM = monthly[monthly.length - 2];
   const values = useMemo(() => stockValues(data), [data]);
   const groceryCats = useMemo(() => groceryByCategory(data), [data]);
   const rawCats = useMemo(() => rawByCategory(data), [data]);
@@ -66,15 +109,13 @@ function Dashboard() {
     return d >= 0 && d <= data.settings.expiryWarningDays;
   });
   const expired = data.grocery.filter((g) => daysUntil(g.expiryDate) < 0);
-  const susp = data.activity.filter((a) => a.suspicious && !a.reviewed);
   const openBacklog = data.backlog.filter((b) => b.status !== "done");
   const brightLow = data.bright.filter((b) => b.quantity < b.minQuantity);
 
-  const pct = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : 0);
-  const salesDelta = pct(thisM.selling, prevM.selling);
-
   return (
     <div className="space-y-6">
+      {/* colourful wash behind the whole dashboard */}
+      <div aria-hidden className="dash-bg pointer-events-none fixed inset-0 -z-10" />
       <PageHeader
         title={`Welcome back, ${user!.name.split(" ")[0]}`}
         subtitle={
@@ -82,22 +123,42 @@ function Dashboard() {
             ? "Here's how the whole business is doing."
             : "Here's what needs your attention in your sections."
         }
+        actions={
+          isAdmin && (
+            <a
+              href={waLink("", daySummary(data))}
+              target="_blank"
+              rel="noreferrer"
+              className="btn bg-emerald-600 text-white hover:bg-emerald-700"
+              title="Today's sales by store, cash and UPI, as a WhatsApp message"
+            >
+              <MessageCircle size={16} /> Day summary
+            </a>
+          )
+        }
       />
+
+      {isAdmin && <DashFilterBar f={filter} set={setFilter} />}
 
       {isAdmin ? (
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <StatCard
-            label="Sales this month"
-            value={fmtMoney(thisM.selling)}
+            label={`Sales · ${periodLabel}`}
+            value={fmtMoney(dd.sales.cur)}
             icon={<TrendingUp size={16} />}
-            tone={salesDelta >= 0 ? "good" : "danger"}
-            hint={`${salesDelta >= 0 ? "▲" : "▼"} ${Math.abs(salesDelta)}% vs last month`}
+            tone={(dd.sales.change ?? 0) >= 0 ? "good" : "danger"}
+            hint={
+              <span className="flex flex-wrap items-center gap-1.5">
+                <ChangeChip value={dd.sales.change} />
+                vs {fmtMoney(dd.sales.prev)} before
+              </span>
+            }
           />
           <StatCard
-            label="Purchases this month"
-            value={fmtMoney(thisM.buying)}
+            label={`Purchases · ${periodLabel}`}
+            value={fmtMoney(dd.buys.cur)}
             icon={<IndianRupee size={16} />}
-            hint={`Expenses ${fmtMoney(thisM.expense)}`}
+            hint={`Expenses ${fmtMoney(dd.expense)}`}
           />
           <StatCard
             label="Total stock value"
@@ -106,11 +167,11 @@ function Dashboard() {
             hint="At cost, all three sections"
           />
           <StatCard
-            label="Open alerts"
-            value={alerts.length}
-            icon={<AlertTriangle size={16} />}
-            tone={alerts.length ? "warn" : "good"}
-            hint={`${susp.length} suspicious · ${low.length + brightLow.length} low stock`}
+            label="Stock going to stores"
+            value={storeMoves.length}
+            icon={<Truck size={16} />}
+            tone="good"
+            hint={`${storeMoves.filter((t) => t.stage === "In transit").length} on the road · 8 stores`}
           />
         </div>
       ) : (
@@ -165,9 +226,7 @@ function Dashboard() {
               href: "tasks",
               icon: CheckSquare,
               label: "Tasks done today",
-              value: data.tasks.filter(
-                (t) => t.done && (t.doneAt ?? "").slice(0, 10) === new Date().toISOString().slice(0, 10),
-              ).length,
+              value: data.tasks.filter((t) => t.done && (t.doneAt ?? "").slice(0, 10) === isoDate()).length,
               hint: `${data.tasks.filter((t) => !t.done).length} still open`,
             },
             {
@@ -216,91 +275,108 @@ function Dashboard() {
 
       {!isAdmin && <RepToday />}
 
-      {alerts.length > 0 && (
-        <div className="grid gap-2 md:grid-cols-2">
-          {alerts.map((a) => (
-            <Link
-              key={a.text}
-              href={`${base}/${a.href}`}
-              className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-sm transition hover:shadow-sm ${
-                a.tone === "danger"
-                  ? "border-red-200 bg-red-50 text-red-800"
-                  : "border-amber-200 bg-amber-50 text-amber-900"
-              }`}
-            >
-              {a.tone === "danger" ? <ShieldAlert size={16} /> : <AlertTriangle size={16} />}
-              {a.text}
-              <span className="ml-auto text-xs opacity-70">View →</span>
-            </Link>
-          ))}
-        </div>
+      {isAdmin && <TargetGauges settingsHref={`${base}/settings`} />}
+
+      {isAdmin && (
+        <Card
+          title="Buying vs selling"
+          subtitle={`${dates}, ${dd.daily ? "by day" : "by month"} · click a point for the sales register`}
+          action={
+            <div className="text-right">
+              <p className="text-xs text-slate-500">Net ({periodLabel.toLowerCase()})</p>
+              <p className="text-lg font-semibold tabular-nums">{fmtMoney(dd.net)}</p>
+            </div>
+          }
+        >
+          <AreaChartBox
+            data={dd.buckets}
+            xKey="label"
+            money
+            height={300}
+            onSelect={(b) => router.push(`${base}/report/sales-register?from=${b.from}&to=${b.to}`)}
+            selectHint="Click for the sales register"
+            series={[
+              { key: "selling", label: "Selling", color: "#2a78d6" },
+              { key: "buying", label: "Buying", color: "#eb6834" },
+            ]}
+          />
+        </Card>
       )}
 
       {isAdmin && (
         <div className="grid gap-6 lg:grid-cols-3">
-          <div className="lg:col-span-2">
-            <Card title="Buying vs selling" subtitle="Last 6 months, all sections">
-              <AreaChartBox
-                data={monthly}
-                xKey="month"
-                money
-                series={[
-                  { key: "selling", label: "Selling", color: "#2a78d6" },
-                  { key: "buying", label: "Buying", color: "#eb6834" },
-                ]}
-              />
-            </Card>
-          </div>
-          <Card title="Stock value by section" subtitle="At cost price">
-            <ShareBar
-              parts={[
+          <Card title="Sales by section" subtitle={`${dates} · click a slice for profitability`}>
+            <DonutChart
+              money
+              centerLabel="Sales"
+              onSelect={() =>
+                router.push(
+                  `${base}/report/profitability?groupBy=Section&from=${dd.cur.from}&to=${dd.cur.to}`,
+                )
+              }
+              data={dd.sectionSales.map((x) => ({
+                label: SECTION_META[x.key].label,
+                value: x.value,
+                color: SECTION_META[x.key].color,
+              }))}
+            />
+          </Card>
+          <Card title="Sales by store" subtitle={`Counter sales, ${dates} · click a store`}>
+            <DonutChart
+              money
+              centerLabel="8 stores"
+              onSelect={(sl) => {
+                const st = dd.storeSales.find((x) => x.label === sl.label);
+                if (st) router.push(`${base}/stores/${st.id}/sales`);
+              }}
+              data={topSlices(
+                dd.storeSales.map((x) => ({ label: x.label, value: x.value })),
+                8,
+              )}
+            />
+          </Card>
+          <Card title="Where the stock is" subtitle={`Value at cost, as on ${fmtDate(isoDate())}`}>
+            <DonutChart
+              money
+              centerLabel="All stock"
+              onSelect={(sl) =>
+                router.push(sl.label === "Warehouse" ? `${base}/report/stock-balance` : `${base}/stores`)
+              }
+              data={[
+                { label: "Warehouse", value: values.total, color: "#2a78d6" },
                 {
-                  label: "Grocery",
-                  value: values.grocery,
-                  color: SECTION_META.grocery.color,
-                  display: fmtMoney(values.grocery),
+                  label: "In the 8 stores",
+                  value: storeStats.reduce((t, x) => t + x.stock, 0),
+                  color: "#8b5cf6",
                 },
-                {
-                  label: "Bright Idea",
-                  value: values.bright,
-                  color: SECTION_META["bright-idea"].color,
-                  display: fmtMoney(values.bright),
-                },
-                {
-                  label: "Raw Material",
-                  value: values.raw,
-                  color: SECTION_META["raw-material"].color,
-                  display: fmtMoney(values.raw),
-                },
+                { label: "On the road", value: transitValue, color: "#e8a317" },
               ]}
             />
-            <div className="mt-6 border-t border-slate-100 pt-4">
-              <p className="text-xs text-slate-500">Net this month (sales − purchases − expenses)</p>
-              <p className="mt-1 text-xl font-semibold tabular-nums">
-                {fmtMoney(thisM.selling - thisM.buying - thisM.expense)}
-              </p>
-            </div>
+          </Card>
+        </div>
+      )}
+
+      {isAdmin && (
+        <div className="grid gap-8 lg:grid-cols-2">
+          <Card
+            title="Top sellers"
+            subtitle={`${dates}, against ${fmtDate(dd.prev.from)} – ${fmtDate(dd.prev.to)}`}
+            action={
+              <Link href={`${base}/trends`} className="text-sm font-medium text-blue-700 hover:underline">
+                All trends →
+              </Link>
+            }
+          >
+            <MoverList rows={dd.top} empty="No item sales in this period." />
+          </Card>
+          <Card title="Slipping" subtitle="Items selling less than the period before">
+            <MoverList rows={dd.falling} empty="Nothing is slipping. 👍" />
           </Card>
         </div>
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        {isAdmin && (
-          <Card title="Sales by section" subtitle="Monthly selling, stacked">
-            <BarChartBox
-              data={monthly}
-              xKey="month"
-              money
-              stacked
-              series={[
-                { key: "grocery", label: "Grocery", color: SECTION_META.grocery.color },
-                { key: "bright", label: "Bright Idea", color: SECTION_META["bright-idea"].color },
-                { key: "raw", label: "Raw Material", color: SECTION_META["raw-material"].color },
-              ]}
-            />
-          </Card>
-        )}
-        {can("grocery") && (
+        {!isAdmin && can("grocery") && (
           <Card title="Grocery stock by category" subtitle="Units in store room vs on shelf">
             <BarChartBox
               data={groceryCats}
@@ -313,7 +389,7 @@ function Dashboard() {
             />
           </Card>
         )}
-        {can("raw-material") && (
+        {!isAdmin && can("raw-material") && (
           <Card title="Raw material: imported vs exported" subtitle="Total kg by category">
             <BarChartBox
               data={rawCats}
@@ -432,6 +508,74 @@ function RepToday() {
         </div>
       </Card>
       <MyRequests limit={4} />
+    </div>
+  );
+}
+
+/** (11) the dashboard's filter bar: period, section and store */
+function DashFilterBar({ f, set }: { f: DashFilter; set: (f: DashFilter) => void }) {
+  const { data } = useStore();
+  const sel =
+    "h-9 rounded-lg bg-slate-900/[0.05] px-3 text-sm font-medium text-slate-700 outline-none hover:bg-slate-900/[0.08] focus:ring-2 focus:ring-blue-200";
+  return (
+    <div className="no-print z-20 -mx-4 flex flex-wrap sm:sticky sm:top-14 items-center gap-2 border-b border-slate-200/60 bg-white/70 px-4 py-2.5 backdrop-blur lg:-mx-8 lg:px-8">
+      <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-400">Showing</span>
+      <div className="flex rounded-lg bg-slate-900/[0.05] p-0.5">
+        {DASH_PERIODS.map((p) => (
+          <button
+            key={p.id}
+            onClick={() => set({ ...f, period: p.id })}
+            className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition ${
+              f.period === p.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+      {f.period === "custom" && (
+        <>
+          <input
+            type="date"
+            className={sel}
+            value={f.from}
+            onChange={(e) => set({ ...f, from: e.target.value })}
+          />
+          <span className="text-slate-400">to</span>
+          <input
+            type="date"
+            className={sel}
+            value={f.to}
+            onChange={(e) => set({ ...f, to: e.target.value })}
+          />
+        </>
+      )}
+      <select
+        className={sel}
+        value={f.section}
+        onChange={(e) => set({ ...f, section: e.target.value as DashFilter["section"] })}
+      >
+        <option value="all">All sections</option>
+        <option value="grocery">Grocery</option>
+        <option value="bright-idea">Bright Idea</option>
+        <option value="raw-material">Raw Material</option>
+      </select>
+      <select className={sel} value={f.store} onChange={(e) => set({ ...f, store: e.target.value })}>
+        <option value="all">All stores & warehouse</option>
+        {stores(data).map((s) => (
+          <option key={s.id} value={s.id}>
+            {String(s.storeName)}
+          </option>
+        ))}
+      </select>
+      {(f.section !== "all" || f.store !== "all" || f.period !== "mtd") && (
+        <button
+          className="text-xs font-medium text-blue-700 hover:underline"
+          onClick={() => set({ period: "mtd", from: "", to: "", section: "all", store: "all" })}
+        >
+          Reset
+        </button>
+      )}
     </div>
   );
 }

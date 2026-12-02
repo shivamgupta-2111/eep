@@ -40,7 +40,7 @@ export default function Deliveries() {
       />
 
       {arriving.length > 0 && (
-        <div className="card border-2 border-violet-200 p-4">
+        <div className="rounded-2xl bg-gradient-to-r from-violet-500/10 to-indigo-500/5 p-4">
           <h2 className="font-semibold">On the way ({arriving.length})</h2>
           <p className="mb-3 text-xs text-slate-500">
             {mine

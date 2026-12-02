@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { MoreHorizontal, X } from "lucide-react";
+import { CountUpText } from "./CountUp";
+import { useEffect, useRef, useState } from "react";
 
 export function PageHeader({
   title,
@@ -42,22 +43,33 @@ export function StatCard({
   icon?: React.ReactNode;
   tone?: "default" | "warn" | "danger" | "good";
 }) {
-  const toneCls = {
-    default: "bg-slate-100 text-slate-600",
-    warn: "bg-amber-50 text-amber-700",
-    danger: "bg-red-50 text-red-700",
-    good: "bg-emerald-50 text-emerald-700",
+  const t = {
+    default: { chip: "from-blue-500 to-indigo-500 shadow-blue-500/30", rule: "from-blue-500 to-indigo-400" },
+    warn: { chip: "from-amber-400 to-orange-500 shadow-amber-500/30", rule: "from-amber-400 to-orange-400" },
+    danger: { chip: "from-rose-500 to-red-600 shadow-red-500/30", rule: "from-rose-500 to-red-400" },
+    good: {
+      chip: "from-emerald-400 to-teal-500 shadow-emerald-500/30",
+      rule: "from-emerald-400 to-teal-400",
+    },
   }[tone];
+  // no box: a thin coloured line on the left, then the number
   return (
-    <div className="card p-4">
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-sm text-slate-500">{label}</p>
-        {icon && <span className={`rounded-lg p-1.5 ${toneCls}`}>{icon}</span>}
+    <div className="relative py-1 pl-4">
+      <span className={`absolute inset-y-1 left-0 w-[3px] rounded-full bg-gradient-to-b ${t.rule}`} />
+      <div className="flex items-center gap-2">
+        {icon && (
+          <span
+            className={`rounded-lg bg-gradient-to-br p-1.5 text-white shadow-sm [&_svg]:h-3.5 [&_svg]:w-3.5 ${t.chip}`}
+          >
+            {icon}
+          </span>
+        )}
+        <p className="text-sm font-medium text-slate-500">{label}</p>
       </div>
-      <p className="mt-2 break-words text-xl font-semibold tabular-nums text-slate-900 sm:text-2xl">
-        {value}
+      <p className="mt-1.5 break-words text-2xl font-bold tabular-nums tracking-tight text-slate-900 sm:text-[28px] sm:leading-9">
+        {typeof value === "string" || typeof value === "number" ? <CountUpText text={String(value)} /> : value}
       </p>
-      {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+      {hint && <div className="chip-in mt-0.5 text-xs text-slate-500">{hint}</div>}
     </div>
   );
 }
@@ -102,17 +114,23 @@ export function TabButtons<T extends string>({
   onChange: (t: T) => void;
 }) {
   return (
-    <div className="no-print inline-flex max-w-full overflow-x-auto rounded-lg border border-slate-200 bg-white p-1">
+    <div className="no-print flex max-w-full gap-1 overflow-x-auto border-b border-slate-200">
       {tabs.map((t) => (
         <button
           key={t.id}
           onClick={() => onChange(t.id)}
-          className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition ${
-            active === t.id ? "bg-ink-900 text-white" : "text-slate-600 hover:bg-slate-100"
+          className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition ${
+            active === t.id
+              ? "border-blue-600 text-slate-900"
+              : "border-transparent text-slate-500 hover:text-slate-800"
           }`}
         >
           {t.label}
-          {t.count !== undefined && <span className="ml-1.5 opacity-70">{t.count}</span>}
+          {t.count !== undefined && (
+            <span className="ml-1.5 rounded-full bg-slate-900/[0.06] px-1.5 text-xs text-slate-600">
+              {t.count}
+            </span>
+          )}
         </button>
       ))}
     </div>
@@ -207,7 +225,7 @@ export function Modal({
         ref={box}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className={`card w-full p-4 outline-none sm:p-5 ${size === "xl" ? "max-w-4xl" : size === "lg" ? "max-w-2xl" : "max-w-lg"}`}
+        className={`panel w-full p-4 outline-none sm:p-5 ${size === "xl" ? "max-w-4xl" : size === "lg" ? "max-w-2xl" : "max-w-lg"}`}
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{title}</h2>
@@ -261,11 +279,12 @@ export function Table({
   empty?: boolean;
 }) {
   return (
-    <div className="card overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="rtable min-w-full divide-y divide-slate-200">
-          <thead className="bg-slate-50">{head}</thead>
-          <tbody className="divide-y divide-slate-100">{children}</tbody>
+    <div>
+      {/* a data grid: long lists scroll inside, with the column names staying on top */}
+      <div className="grid-scroll overflow-auto">
+        <table className="rtable flat-table min-w-full">
+          <thead className="grid-head border-b border-slate-200">{head}</thead>
+          <tbody className="divide-y divide-slate-200/70">{children}</tbody>
         </table>
       </div>
       {empty && <p className="p-8 text-center text-sm text-slate-500">Nothing to show here.</p>}
@@ -285,12 +304,17 @@ export function Card({
   action?: React.ReactNode;
 }) {
   return (
-    <section className="card p-5">
+    <section className="card min-w-0">
       {(title || action) && (
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
-            {title && <h3 className="font-semibold text-slate-900">{title}</h3>}
-            {subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}
+            {title && (
+              <h3 className="flex items-center gap-2 font-semibold text-slate-900">
+                <span className="h-4 w-1 rounded-full bg-gradient-to-b from-blue-500 to-indigo-500" />
+                {title}
+              </h3>
+            )}
+            {subtitle && <p className="pl-3 text-xs text-slate-500">{subtitle}</p>}
           </div>
           {action}
         </div>
@@ -302,11 +326,134 @@ export function Card({
 
 export function NoAccess() {
   return (
-    <div className="card mx-auto mt-16 max-w-md p-8 text-center">
+    <div className="mx-auto mt-16 max-w-md p-8 text-center">
       <h2 className="text-lg font-semibold">No access</h2>
       <p className="mt-2 text-sm text-slate-500">
         Your account doesn&apos;t have permission to view this page. Ask an admin to assign it.
       </p>
     </div>
+  );
+}
+
+export interface RowAction {
+  label: string;
+  icon?: React.ReactNode;
+  onClick: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+  hint?: string;
+}
+
+/**
+ * The "⋯" button at the end of a table row. All the row's actions live in one small menu
+ * instead of a line of icons, so there is one thing to click per row and nothing is hit by mistake.
+ * Danger actions (delete) sit at the bottom, split off by a line.
+ */
+export function RowMenu({
+  actions,
+  label = "Actions",
+}: {
+  actions: (RowAction | false | null | undefined)[];
+  label?: string;
+}) {
+  const list = actions.filter(Boolean) as RowAction[];
+  const [pos, setPos] = useState<{ top: number; right: number; up: boolean } | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!pos) return;
+    menu.current?.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus();
+    const close = () => setPos(null);
+    const down = (e: MouseEvent) => {
+      if (!menu.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) close();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close();
+        btn.current?.focus();
+      }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const items = [
+          ...(menu.current?.querySelectorAll<HTMLButtonElement>("button:not([disabled])") ?? []),
+        ];
+        const i = items.indexOf(document.activeElement as HTMLButtonElement);
+        items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+      }
+    };
+    document.addEventListener("mousedown", down);
+    window.addEventListener("keydown", key, true);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("mousedown", down);
+      window.removeEventListener("keydown", key, true);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [pos]);
+  if (!list.length) return null;
+  const safe = list.filter((a) => !a.danger);
+  const danger = list.filter((a) => a.danger);
+  const item = (a: RowAction) => (
+    <button
+      key={a.label}
+      role="menuitem"
+      disabled={a.disabled}
+      title={a.hint}
+      onClick={() => {
+        setPos(null);
+        a.onClick();
+      }}
+      className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm outline-none transition disabled:cursor-not-allowed disabled:opacity-40 ${
+        a.danger
+          ? "text-red-600 hover:bg-red-50 focus:bg-red-50"
+          : "text-slate-700 hover:bg-slate-100 focus:bg-slate-100"
+      }`}
+    >
+      {a.icon && (
+        <span className={`[&_svg]:h-4 [&_svg]:w-4 ${a.danger ? "" : "text-slate-400"}`}>{a.icon}</span>
+      )}
+      {a.label}
+    </button>
+  );
+  return (
+    <>
+      <button
+        ref={btn}
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={!!pos}
+        title={label}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (pos) return setPos(null);
+          const r = e.currentTarget.getBoundingClientRect();
+          const up = r.bottom + 48 * list.length + 24 > window.innerHeight;
+          setPos({ top: up ? r.top - 6 : r.bottom + 6, right: window.innerWidth - r.right, up });
+        }}
+        className={`rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 ${pos ? "bg-slate-100 text-slate-900" : ""}`}
+      >
+        <MoreHorizontal size={18} />
+      </button>
+      {pos && (
+        <div
+          className={`fixed z-[60] ${pos.up ? "-translate-y-full" : ""}`}
+          style={{ top: pos.top, right: pos.right }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div
+            ref={menu}
+            role="menu"
+            className="menu-pop min-w-[190px] rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10"
+          >
+            {safe.map(item)}
+            {!!safe.length && !!danger.length && <div className="my-1 border-t border-slate-100" />}
+            {danger.map(item)}
+          </div>
+        </div>
+      )}
+    </>
   );
 }

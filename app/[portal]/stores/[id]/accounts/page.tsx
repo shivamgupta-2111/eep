@@ -1,4 +1,5 @@
 "use client";
+import { isoDate } from "@/lib/utils";
 
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -10,7 +11,7 @@ import { fmtMoney } from "@/lib/utils";
 import { Modal, StatCard, TabButtons } from "@/components/ui";
 
 type Period = "month" | "last" | "30";
-const iso = (t: Date) => t.toISOString().slice(0, 10);
+const iso = (t: Date) => isoDate(t);
 
 function periodOf(p: Period) {
   const t = new Date();

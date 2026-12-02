@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, Ban, Check, PackageCheck, Printer, ShoppingCart, Truck, X } from "lucide-react";
 import type { Rec, Row } from "@/lib/erp/types";
 import { useStore } from "@/lib/store";
@@ -10,7 +10,7 @@ import { DOCTYPES, cancelRec } from "@/lib/erp/doctypes";
 import { item, legacyQty, whName } from "@/lib/erp/ledger";
 import { approve, can, dispatch, pack, receive, reject, storeByName, transferById } from "@/lib/erp/stores";
 import { fmtDateTime, fmtMoney } from "@/lib/utils";
-import { NoAccess } from "@/components/ui";
+import { NoAccess, modalOpen } from "@/components/ui";
 import { STAGE_HINT, StageBadge, Stepper } from "@/components/stores/bits";
 
 const num = (v: string) => (v === "" ? NaN : Number(v));
@@ -26,6 +26,13 @@ export default function TransferPage() {
   const [err, setErr] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState(false);
+  // Esc cancels the reject box
+  useEffect(() => {
+    if (!rejecting) return;
+    const h = (e: KeyboardEvent) => e.key === "Escape" && !modalOpen() && setRejecting(false);
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [rejecting]);
 
   if (!t) return <p className="text-sm text-slate-500">Transfer not found.</p>;
   if (user!.role === "store" && t.storeId !== user!.storeId) return <NoAccess />;
@@ -323,7 +330,7 @@ export default function TransferPage() {
 
       {/* the next step */}
       {mode && (
-        <div className="card no-print border-2 border-slate-900 p-5">
+        <div className="no-print rounded-2xl bg-slate-900/[0.04] p-5">
           {mode === "approve" && (
             <>
               <h2 className="font-semibold">Approve this request</h2>

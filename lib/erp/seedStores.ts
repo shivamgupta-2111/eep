@@ -413,7 +413,7 @@ export function seedStores(d: ErpData, rnd: () => number) {
   return fails;
 }
 
-function posShift(
+export function posShift(
   d: ErpData,
   u: User,
   profId: string,

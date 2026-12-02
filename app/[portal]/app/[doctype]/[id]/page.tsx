@@ -3,8 +3,20 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Ban, Check, ChevronDown, Plus, Printer, Save, Trash2, X } from "lucide-react";
+import {
+  ArrowLeft,
+  Ban,
+  Check,
+  ChevronDown,
+  MessageCircle,
+  Plus,
+  Printer,
+  Save,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useStore } from "@/lib/store";
+import { billText, creditOf, waLink } from "@/lib/erp/credit";
 import {
   DOCTYPES,
   type DocType,
@@ -21,7 +33,7 @@ import {
   saveRec,
   submitRec,
 } from "@/lib/erp/doctypes";
-import { accountName, allGL, item, legacyQty, recs, whName } from "@/lib/erp/ledger";
+import { accountName, allGL, getRec, item, legacyQty, recs, whName } from "@/lib/erp/ledger";
 import { setDraft, takeDraft } from "@/lib/erp/handoff";
 import type { Rec, Row } from "@/lib/erp/types";
 import LinkInput from "@/components/erp/LinkInput";
@@ -160,7 +172,7 @@ function Connections({ d, rec, portal }: { d: ErpData; rec: Rec; portal: string 
             <li key={r.id}>
               <Link
                 href={`/${portal}/app/${dt.key}/${r.id}`}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-sm hover:bg-slate-50"
+                className="inline-flex items-center gap-2 rounded-lg bg-slate-900/[0.035] px-3 py-1.5 text-sm hover:bg-slate-50"
               >
                 <span className="text-slate-500">{dt.label}</span>
                 <b className="font-medium">{r.name}</b>
@@ -185,6 +197,13 @@ export default function DocFormPage() {
   const [error, setError] = useState("");
   const [flash, setFlash] = useState("");
   const [makeOpen, setMakeOpen] = useState(false);
+  // Esc closes the "Create" menu
+  useEffect(() => {
+    if (!makeOpen) return;
+    const h = (e: KeyboardEvent) => e.key === "Escape" && !modalOpen() && setMakeOpen(false);
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [makeOpen]);
 
   useEffect(() => {
     if (!dt || !user) return;
@@ -412,6 +431,20 @@ export default function DocFormPage() {
               <Printer size={16} /> Print
             </button>
           )}
+          {["sales-invoice", "pos-invoice", "delivery-note", "quotation"].includes(dt.key) &&
+            docstatus === 1 && (
+              <a
+                className="btn bg-emerald-600 text-white hover:bg-emerald-700"
+                target="_blank"
+                rel="noreferrer"
+                href={waLink(
+                  String(getRec(data, "customer", draft.customer)?.phone ?? ""),
+                  billText(data.settings.firmName, draft),
+                )}
+              >
+                <MessageCircle size={16} /> WhatsApp
+              </a>
+            )}
           {makes.length > 0 && !dirty && (
             <div className="relative">
               <button className="btn-ghost" onClick={() => setMakeOpen((v) => !v)}>
@@ -469,6 +502,10 @@ export default function DocFormPage() {
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           {flash}
         </div>
+      )}
+
+      {["sales-invoice", "delivery-note", "sales-order", "quotation"].includes(dt.key) && draft.customer && (
+        <CreditBar customer={draft.customer} bill={docstatus === 0 ? Number(draft.grandTotal ?? 0) : 0} />
       )}
 
       <section className="card p-5">
@@ -733,6 +770,54 @@ function Totals({ dt, r, d }: { dt: DocType; r: Rec; d: ErpData }) {
           </ul>
         )}
       </div>
+    </div>
+  );
+}
+
+/** the customer's credit position, shown on sales documents */
+function CreditBar({ customer, bill }: { customer: string; bill: number }) {
+  const { data } = useStore();
+  const c = creditOf(data, customer);
+  if (!c || (c.limit <= 0 && c.due <= 0)) return null;
+  const after = c.due + bill;
+  const over = c.limit > 0 && after > c.limit;
+  const pct = c.limit > 0 ? Math.min(100, (after / c.limit) * 100) : 0;
+  return (
+    <div
+      className={`flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl px-4 py-3 text-sm ${
+        over
+          ? "bg-red-500/10 text-red-900"
+          : c.overdue
+            ? "bg-amber-500/10 text-amber-900"
+            : "bg-slate-900/[0.03] text-slate-700"
+      }`}
+    >
+      <span className="font-semibold">{over ? "Over credit limit" : "Credit"}</span>
+      <span>
+        Due now <b className="tabular-nums">{fmtMoney(c.due)}</b>
+        {bill > 0 && (
+          <>
+            {" "}
+            + this bill <b className="tabular-nums">{fmtMoney(bill)}</b>
+          </>
+        )}
+      </span>
+      {c.limit > 0 && (
+        <span className="flex min-w-[180px] flex-1 items-center gap-2">
+          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-900/10">
+            <span
+              className={`block h-full rounded-full ${over ? "bg-red-500" : pct > 80 ? "bg-amber-500" : "bg-emerald-500"}`}
+              style={{ width: `${pct}%` }}
+            />
+          </span>
+          <span className="tabular-nums text-xs">limit {fmtMoney(c.limit)}</span>
+        </span>
+      )}
+      {c.overdue > 0 && (
+        <span className="text-xs">
+          {fmtMoney(c.overdue)} overdue, oldest {c.oldestDays} days late
+        </span>
+      )}
     </div>
   );
 }

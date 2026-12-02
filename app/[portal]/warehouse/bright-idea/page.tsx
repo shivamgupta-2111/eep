@@ -7,8 +7,8 @@ import { useSearchParams } from "next/navigation";
 import { AlertTriangle, Download, Minus, Pencil, Plus, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import type { BrightProduct } from "@/lib/types";
-import { Badge, Card, Field, Modal, NoAccess, PageHeader, StatCard, Table } from "@/components/ui";
-import { BarChartBox } from "@/components/charts";
+import { Badge, Card, Field, Modal, NoAccess, PageHeader, RowMenu, StatCard, Table } from "@/components/ui";
+import { BarChartBox, DonutChart, topSlices } from "@/components/charts";
 import { SECTION_META, downloadCsv, fmtMoney, fmtNum, uid } from "@/lib/utils";
 
 const COLOR = SECTION_META["bright-idea"].color;
@@ -179,13 +179,11 @@ function BrightIdea() {
           />
         </Card>
         <Card title="Stock value by supplier">
-          <BarChartBox
-            data={bySupplier}
-            xKey="supplier"
-            horizontal
+          <DonutChart
             money
-            height={240}
-            series={[{ key: "value", label: "Value", color: "#2a78d6" }]}
+            side
+            centerLabel="Stock value"
+            data={topSlices(bySupplier.map((b) => ({ label: b.supplier, value: b.value })))}
           />
         </Card>
       </div>
@@ -254,35 +252,25 @@ function BrightIdea() {
               </td>
               <td className="td text-right tabular-nums">₹{fmtNum(b.unitPrice)}</td>
               <td className="td no-print">
-                <div className="flex justify-end gap-1">
-                  <button
-                    title="Stock in / out"
-                    className="rounded p-1.5 text-slate-500 hover:bg-slate-100"
-                    onClick={() => setAdjust(b)}
-                  >
-                    <Minus size={16} />
-                  </button>
-                  <button
-                    title="Edit"
-                    className="rounded p-1.5 text-slate-500 hover:bg-slate-100"
-                    onClick={() => setEditing(b)}
-                  >
-                    <Pencil size={16} />
-                  </button>
-                  {isAdmin && (
-                    <button
-                      title="Delete"
-                      className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600"
-                      onClick={() => {
-                        if (confirm(`Delete ${b.productName}?`))
-                          update((d) => {
-                            d.bright = d.bright.filter((x) => x.id !== b.id);
-                          });
-                      }}
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  )}
+                <div className="flex justify-end">
+                  <RowMenu
+                    label={`Actions for ${b.productName}`}
+                    actions={[
+                      { label: "Stock in / out", icon: <Minus />, onClick: () => setAdjust(b) },
+                      { label: "Edit product", icon: <Pencil />, onClick: () => setEditing(b) },
+                      isAdmin && {
+                        label: "Delete product",
+                        icon: <Trash2 />,
+                        danger: true,
+                        onClick: () => {
+                          if (confirm(`Delete ${b.productName}?`))
+                            update((d) => {
+                              d.bright = d.bright.filter((x) => x.id !== b.id);
+                            });
+                        },
+                      },
+                    ]}
+                  />
                 </div>
               </td>
             </tr>

@@ -61,6 +61,32 @@ export default function SettingsPage() {
           </div>
         </form>
       </Card>
+      <Card title="Board targets" subtitle="Shown as gauges on the admin and executive dashboards">
+        <div className="grid gap-4 sm:grid-cols-3">
+          {(
+            [
+              ["salesTarget", "Sales target per month (₹)", 1500000],
+              ["marginTarget", "Gross margin target (%)", 22],
+              ["stockTurnTarget", "Stock turns a year (×)", 6],
+            ] as const
+          ).map(([k, label, def]) => (
+            <label key={k} className="block">
+              <span className="label">{label}</span>
+              <input
+                className="input"
+                type="number"
+                min={0}
+                value={data.settings[k] ?? def}
+                onChange={(e) =>
+                  update((d) => {
+                    d.settings[k] = Math.max(0, Number(e.target.value));
+                  })
+                }
+              />
+            </label>
+          ))}
+        </div>
+      </Card>
       <Card title="Approval rules for reps">
         <div className="space-y-4">
           <label className="block max-w-xs">
@@ -106,6 +132,22 @@ export default function SettingsPage() {
           Data is currently stored in this browser. Resetting restores the original sample data and removes
           everything you&apos;ve added.
         </p>
+        <label className="mb-4 flex items-start gap-2 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={data.settings.demoTopUp !== false}
+            onChange={(e) =>
+              update((d) => {
+                d.settings.demoTopUp = e.target.checked;
+              })
+            }
+          />
+          <span>
+            Fill in sample counter sales for days the app wasn&apos;t opened, so the dashboard is never empty.
+            <span className="block text-xs text-slate-500">Turn this off once you start entering real sales.</span>
+          </span>
+        </label>
         <button
           className="btn-danger"
           onClick={() => {

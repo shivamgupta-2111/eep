@@ -1,3 +1,4 @@
+import { seedSchemes } from "./erp/schemes";
 import type {
   ActivityLog,
   ApprovalRequest,
@@ -797,5 +798,6 @@ export function buildSeed(): ErpData {
   seedDocs(data, r);
   seedPOS(data, r);
   seedStores(data, r);
+  seedSchemes(data);
   return data;
 }

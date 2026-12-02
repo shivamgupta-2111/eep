@@ -1,6 +1,6 @@
 import type { ErpData, RawCategory, Section, Transaction } from "../types";
 import type { Account, GLEntry, Rec, RootType, SLE } from "./types";
-import { uid } from "../utils";
+import { isoDate, uid } from "../utils";
 
 /* ---------- fixed ids ---------- */
 
@@ -526,7 +526,7 @@ export const whName = (d: ErpData, id: string) => getRec(d, "warehouse", id)?.wa
 export function isoAdd(date: string, days: number) {
   const t = new Date(date + "T00:00:00");
   t.setDate(t.getDate() + days);
-  return t.toISOString().slice(0, 10);
+  return isoDate(t);
 }
 
 /** qty and value per item+warehouse from the stock ledger */

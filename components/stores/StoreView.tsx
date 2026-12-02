@@ -6,10 +6,10 @@ import { MapPin, PackagePlus, Phone, Store as StoreIcon, Truck, UserRound } from
 import type { Rec } from "@/lib/erp/types";
 import { useStore } from "@/lib/store";
 import { getRec, recs } from "@/lib/erp/ledger";
-import { storeSummary, transfers } from "@/lib/erp/stores";
-import { fmtDateTime, fmtMoney } from "@/lib/utils";
-import { StatCard } from "@/components/ui";
-import { BarChartBox } from "@/components/charts";
+import { storeStock, storeSummary, transfers } from "@/lib/erp/stores";
+import { SECTION_META, fmtDateTime, fmtMoney, isoDate } from "@/lib/utils";
+import { Card, StatCard } from "@/components/ui";
+import { BarChartBox, DonutChart } from "@/components/charts";
 import { TransferCard } from "./bits";
 import StockTable from "./StockTable";
 
@@ -24,7 +24,7 @@ export default function StoreView({ st, dashboard = false }: { st: Rec; dashboar
     const days = Array.from({ length: 14 }, (_, i) => {
       const t = new Date();
       t.setDate(t.getDate() - 13 + i);
-      return t.toISOString().slice(0, 10);
+      return isoDate(t);
     });
     const m = new Map(days.map((x) => [x, { day: x.slice(5), cash: 0, digital: 0 }]));
     for (const b of recs(data, "pos-invoice")) {
@@ -40,6 +40,8 @@ export default function StoreView({ st, dashboard = false }: { st: Rec; dashboar
     return [...m.values()];
   }, [data, st.id]);
 
+  const stockRows = useMemo(() => storeStock(data, st), [data, st]);
+
   const mine = transfers(data)
     .filter((t) => t.store === st.name && t.docstatus === 1)
     .sort((a, b) => (b.requestedAt ?? "").localeCompare(a.requestedAt ?? ""))
@@ -47,6 +49,7 @@ export default function StoreView({ st, dashboard = false }: { st: Rec; dashboar
 
   return (
     <div className="space-y-5">
+      {dashboard && <div aria-hidden className="dash-bg pointer-events-none fixed inset-0 -z-10" />}
       <div className="card flex flex-wrap items-start justify-between gap-4 p-5">
         <div className="flex items-start gap-3">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-700">
@@ -82,7 +85,7 @@ export default function StoreView({ st, dashboard = false }: { st: Rec; dashboar
       </div>
 
       {sum.inTransit.length > 0 && (
-        <div className="card flex flex-wrap items-center gap-3 border-2 border-violet-200 p-4">
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-gradient-to-r from-violet-500/10 to-indigo-500/5 p-4">
           <Truck className="text-violet-600" size={22} />
           <div className="min-w-0 flex-1">
             <p className="font-semibold">
@@ -119,7 +122,7 @@ export default function StoreView({ st, dashboard = false }: { st: Rec; dashboar
       </div>
 
       <div className="grid gap-5 lg:grid-cols-3">
-        <div className="card p-4 lg:col-span-2">
+        <div className="card lg:col-span-2">
           <h2 className="font-semibold">Counter sales, last 14 days</h2>
           <BarChartBox
             data={sales}
@@ -149,6 +152,32 @@ export default function StoreView({ st, dashboard = false }: { st: Rec; dashboar
             </Link>
           )}
         </div>
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Card title="How customers paid" subtitle="Last 14 days">
+          <DonutChart
+            money
+            side
+            centerLabel="Takings"
+            data={[
+              { label: "Cash", value: sales.reduce((t, x) => t + x.cash, 0), color: "#1baf7a" },
+              { label: "UPI / card", value: sales.reduce((t, x) => t + x.digital, 0), color: "#2a78d6" },
+            ]}
+          />
+        </Card>
+        <Card title="Stock in the store by section" subtitle="Value at cost">
+          <DonutChart
+            money
+            side
+            centerLabel="Store stock"
+            data={(["grocery", "bright-idea", "raw-material"] as const).map((sec) => ({
+              label: SECTION_META[sec].label,
+              value: stockRows.filter((x) => x.section === sec).reduce((t, x) => t + Math.max(0, x.value), 0),
+              color: SECTION_META[sec].color,
+            }))}
+          />
+        </Card>
       </div>
 
       <StockTable st={st} initial={dashboard ? "low" : "all"} />

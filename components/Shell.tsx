@@ -36,8 +36,20 @@ import {
   Warehouse,
   Wheat,
   X,
+  TrendingUp,
+  Sun,
+  Moon,
+  CreditCard,
+  Hourglass,
+  Search,
+  Plus,
+  ArrowRight,
+  Inbox,
 } from "lucide-react";
+import { salesDrop } from "@/lib/erp/trends";
 import { poOverdue } from "@/lib/perf";
+import { WORKSPACES, workspaceGroups } from "@/lib/erp/workspaces";
+import { todoItems } from "@/lib/erp/todo";
 import { EXECUTIVE_LINKS, MODULES, visibleGroups, type ModGroup } from "@/lib/erp/modules";
 import { useStore } from "@/lib/store";
 import { modalOpen } from "@/components/ui";
@@ -45,7 +57,10 @@ import { isOpen, storeOfUser, storeSummary, transfers } from "@/lib/erp/stores";
 import { reorderRows } from "@/lib/erp/reorder";
 import type { Role } from "@/lib/types";
 import type { Section } from "@/lib/types";
-import { SECTION_META, daysUntil, isLow } from "@/lib/utils";
+import { SECTION_META, daysUntil, fmtMoney, isLow } from "@/lib/utils";
+import { DOCTYPES } from "@/lib/erp/doctypes";
+import { creditRows } from "@/lib/erp/credit";
+import CommandPalette, { rememberVisit, type Jump } from "@/components/CommandPalette";
 
 const SECTION_ICON: Record<Section, React.ElementType> = {
   grocery: ShoppingBasket,
@@ -138,7 +153,23 @@ export function useAlerts() {
         href: "handover",
         tone: "danger",
       });
+    if (user?.role === "admin" || user?.role === "executive") {
+      const drop = salesDrop(data);
+      if (drop)
+        list.unshift({
+          text: `Sales down ${Math.abs(drop.sales.change ?? 0)}%: ${fmtMoney(drop.sales.cur)} vs ${fmtMoney(drop.sales.prev)} in ${drop.range.vs}`,
+          href: "trends",
+          tone: "danger",
+        });
+    }
     if (user?.role === "admin") {
+      const over = creditRows(data).filter((r) => r.status === "Over limit");
+      if (over.length)
+        list.push({
+          text: `${over.length} customer${over.length > 1 ? "s are" : " is"} over the credit limit${over.length <= 2 ? `: ${over.map((r) => r.name).join(", ")}` : ""}`,
+          href: "credit",
+          tone: "warn",
+        });
       const rr = reorderRows(data);
       const outRows = rr.filter((r) => r.status === "Out");
       const out = outRows.length;
@@ -232,7 +263,7 @@ function WarehouseFlyout({
     "raw-material": `${data.imports.length} imports · ${data.exports.length} exports`,
   };
   return (
-    <div className="w-[min(92vw,640px)] rounded-2xl border border-slate-200 bg-white p-3 text-slate-900 shadow-2xl">
+    <div className="flyout-panel w-[min(92vw,640px)] rounded-2xl border border-slate-200 bg-white p-3 text-slate-900 shadow-2xl">
       <div className="flex items-center justify-between px-2 pb-2 pt-1">
         <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Warehouse</p>
         <Link
@@ -296,7 +327,7 @@ function MenuFlyout({
 }) {
   return (
     <div
-      className="rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 shadow-2xl"
+      className="flyout-panel rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 shadow-2xl"
       style={{
         width: `min(calc(100vw - 280px), ${Math.max(1, groups.length) * 215 + 40}px)`,
         maxHeight: "calc(100vh - 24px)",
@@ -324,17 +355,39 @@ function MenuFlyout({
               </p>
             )}
             <ul className="space-y-0.5">
-              {g.links.map((l) => (
-                <li key={l.href}>
-                  <Link
-                    href={`/${portal}/${l.href}`}
-                    onClick={onNavigate}
-                    className="block rounded-md px-1.5 py-1 text-[13px] text-slate-700 hover:bg-slate-100 hover:text-slate-900"
-                  >
-                    {l.label}
-                  </Link>
-                </li>
-              ))}
+              {g.links.map((l) => {
+                const dt = l.kind === "doc" ? DOCTYPES[l.href.replace("app/", "")] : undefined;
+                const canNew = dt?.edit.includes(portal as Role);
+                return (
+                  <li key={l.href} className="group/item flex items-center rounded-md hover:bg-slate-100">
+                    <Link
+                      href={`/${portal}/${l.href}`}
+                      onClick={onNavigate}
+                      className="min-w-0 flex-1 px-1.5 py-1 text-[13px] text-slate-700 group-hover/item:text-slate-900"
+                    >
+                      <span className="block truncate">{l.label}</span>
+                      {l.tabs && (
+                        // what's inside, so one entry can stand for several screens
+                        <span className="block truncate text-[11px] leading-4 text-slate-400">
+                          {l.tabs.map((t) => t.label).join(" · ")}
+                        </span>
+                      )}
+                    </Link>
+                    {canNew && (
+                      // straight to a new one: no list in between
+                      <Link
+                        href={`/${portal}/${l.href}/new`}
+                        onClick={onNavigate}
+                        title={`New ${dt!.label}`}
+                        aria-label={`New ${dt!.label}`}
+                        className="mr-1 grid h-5 w-5 place-items-center rounded text-slate-400 opacity-0 transition hover:bg-blue-600 hover:text-white group-hover/item:opacity-100"
+                      >
+                        <Plus size={13} />
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ))}
@@ -351,13 +404,103 @@ type NavItem = {
   badge?: number;
 };
 
+/** warehouse section pages and their tabs, for search and breadcrumbs */
+const WAREHOUSE_TABS: Record<Section, [string, string][]> = {
+  grocery: [
+    ["", "Overview"],
+    ["inventory", "Inventory"],
+    ["shelf", "Shelf items"],
+    ["expiry", "Expiry"],
+    ["to-order", "To order"],
+    ["backlog", "Backlog"],
+    ["suspicious", "Suspicious activity"],
+  ],
+  "bright-idea": [["", "Products"]],
+  "raw-material": [
+    ["", "Overview"],
+    ["import", "Import"],
+    ["export", "Export"],
+  ],
+};
+
+const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
 const ROLE_LABEL = { admin: "Admin", rep: "Rep", executive: "Executive", store: "Store" } as const;
 
 export default function Shell({ portal, children }: { portal: Role; children: React.ReactNode }) {
   const { data, user, logout } = useStore();
   const pathname = usePathname();
+  const [palette, setPalette] = useState(false);
+  // (8, 10) display: light / dark theme and comfortable / compact rows, remembered on this computer
+  const [display, setDisplay] = useState<{ theme: "light" | "dark"; density: "comfortable" | "compact" }>({
+    theme: "light",
+    density: "comfortable",
+  });
+  const [displayOpen, setDisplayOpen] = useState(false);
+  useEffect(() => {
+    try {
+      const d = JSON.parse(localStorage.getItem("erp-display-v1") ?? "{}");
+      setDisplay({
+        theme: d.theme === "dark" ? "dark" : "light",
+        density: d.density === "compact" ? "compact" : "comfortable",
+      });
+    } catch {}
+  }, []);
+  const setDisp = (patch: Partial<typeof display>) =>
+    setDisplay((cur) => {
+      const next = { ...cur, ...patch };
+      const c = document.documentElement.classList;
+      c.toggle("dark", next.theme === "dark");
+      c.toggle("density-compact", next.density === "compact");
+      try {
+        localStorage.setItem("erp-display-v1", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  const [newOpen, setNewOpen] = useState(false);
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPalette((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
+  useEffect(() => {
+    rememberVisit(pathname);
+    setNewOpen(false);
+  }, [pathname]);
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  // folded sidebar (icons only) on big screens; remembered on this computer
+  const [mini, setMini] = useState(false);
+  const [tip, setTip] = useState<{ label: string; top: number } | null>(null);
+  useEffect(() => {
+    try {
+      setMini(localStorage.getItem("erp-sidebar-mini") === "1");
+    } catch {}
+  }, []);
+  const toggleMini = () =>
+    setMini((m) => {
+      try {
+        localStorage.setItem("erp-sidebar-mini", m ? "0" : "1");
+      } catch {}
+      setTip(null);
+      setFly(null);
+      return !m;
+    });
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b" && window.innerWidth >= 1024) {
+        e.preventDefault();
+        toggleMini();
+      }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
   const [fly, setFly] = useState<string | null>(null);
   const [bellOpen, setBellOpen] = useState(false);
   const [flyTop, setFlyTop] = useState(120);
@@ -377,6 +520,8 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
       setBellOpen(false);
       setMobileOpen(false);
       setFly(null);
+      setNewOpen(false);
+      setDisplayOpen(false);
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
@@ -413,9 +558,18 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
   const myStore = role === "store" ? storeOfUser(data, user) : undefined;
   const incoming = myStore ? storeSummary(data, myStore).inTransit.length : 0;
   const openTransfers = transfers(data).filter(isOpen).length;
+  const overLimit = isAdmin ? creditRows(data).filter((r) => r.status === "Over limit").length : 0;
   const mustBuy = isAdmin
     ? reorderRows(data).filter((r) => r.status === "Out" || r.status === "Short for stores").length
     : 0;
+  const todoCount = isAdmin ? todoItems(data).length : 0;
+  const WS_ICON: Record<string, React.ElementType> = {
+    sell: Receipt,
+    buy: ShoppingCart,
+    stock: Boxes,
+    money: Wallet,
+    team: Users,
+  };
   const groups: { title?: string; items: NavItem[] }[] =
     role === "store"
       ? [
@@ -464,6 +618,14 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
               items: [{ label: "Stores & deliveries", href: `${base}/stores`, icon: Truck }],
             },
             {
+              title: "Sales",
+              items: [
+                { label: "Sales trends", href: `${base}/trends`, icon: TrendingUp },
+                { label: "Credit control", href: `${base}/credit`, icon: CreditCard },
+                { label: "Stock ageing", href: `${base}/stock-ageing`, icon: Hourglass },
+              ],
+            },
+            {
               title: "Reports",
               items: EXECUTIVE_LINKS.map((g, i) => ({
                 label: g.title,
@@ -478,46 +640,24 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
               {
                 items: [
                   { label: "Dashboard", href: base, icon: LayoutDashboard },
-                  { label: "Warehouse", href: `${base}/warehouse`, icon: Warehouse, menu: "warehouse" },
-                ],
-              },
-              { title: "ERP", items: moduleItems },
-              {
-                title: "Operations",
-                items: [
-                  { label: "Stores & dispatch", href: `${base}/stores`, icon: Truck, badge: openTransfers },
-                  { label: "Buy stock", href: `${base}/reorder`, icon: ShoppingCart, badge: mustBuy },
-                  { label: "Point of Sale", href: `${base}/pos`, icon: Store },
-                  {
-                    label: "Approvals",
-                    href: `${base}/approvals`,
-                    icon: ShieldCheck,
-                    badge: pendingApprovals,
-                  },
-                  { label: "Stock counts", href: `${base}/count`, icon: ClipboardCheck },
-                  { label: "Scan & labels", href: `${base}/scan`, icon: ScanLine },
+                  { label: "To-do", href: `${base}/todo`, icon: Inbox, badge: todoCount },
                 ],
               },
               {
-                title: "Team",
-                items: [
-                  { label: "Rep performance", href: `${base}/performance`, icon: Gauge },
-                  { label: "Daily tasks", href: `${base}/tasks`, icon: CheckSquare },
-                  {
-                    label: "Shift handover",
-                    href: `${base}/handover`,
-                    icon: MessageSquareText,
-                    badge: unreadNotes,
-                  },
-                ],
-              },
-              {
-                title: "Admin",
-                items: [
-                  { label: "Quick reports", href: `${base}/reports`, icon: FileText },
-                  { label: "Users & logins", href: `${base}/users`, icon: Users },
-                  { label: "Settings", href: `${base}/settings`, icon: Settings },
-                ],
+                title: "Workspaces",
+                items: WORKSPACES.map((w) => ({
+                  label: w.label,
+                  href: `${base}/w/${w.key}`,
+                  icon: WS_ICON[w.key],
+                  menu: workspaceGroups(w, role),
+                  badge: {
+                    sell: overLimit,
+                    buy: mustBuy,
+                    stock: openTransfers,
+                    money: 0,
+                    team: pendingApprovals + unreadNotes,
+                  }[w.key],
+                })),
               },
             ]
           : [
@@ -554,6 +694,158 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
               },
             ];
 
+  // every page in the menu, flattened, for Ctrl+K and the breadcrumbs
+  const jumps: Jump[] = [];
+  const hubs: { label: string; tabs: { label: string; href: string }[] }[] = [];
+  for (const g of groups)
+    for (const n of g.items) {
+      if (n.menu === "warehouse") {
+        jumps.push({
+          label: n.label,
+          href: n.href,
+          group: g.title ?? "Home",
+          kind: "page",
+          trail: [{ label: n.label, href: n.href }],
+        });
+        for (const sec of sections) {
+          const secHref = `${base}/warehouse/${SECTION_META[sec].href}`;
+          for (const [tab, tl] of WAREHOUSE_TABS[sec])
+            jumps.push({
+              label: tab ? `${SECTION_META[sec].label} · ${tl}` : SECTION_META[sec].label,
+              href: `${secHref}${tab ? "/" + tab : ""}`,
+              group: "Warehouse",
+              kind: "page",
+              trail: [
+                { label: "Warehouse", href: n.href },
+                { label: SECTION_META[sec].label, href: secHref },
+                ...(tab ? [{ label: tl, href: `${secHref}/${tab}` }] : []),
+              ],
+            });
+        }
+      } else if (Array.isArray(n.menu)) {
+        jumps.push({
+          label: n.label,
+          href: n.href,
+          group: g.title ?? "Home",
+          kind: "page",
+          hint: `${n.label} overview`,
+          trail: [{ label: n.label, href: n.href }],
+        });
+        if (n.href === `${base}/w/stock`)
+          for (const sec of sections) {
+            const secHref = `${base}/warehouse/${SECTION_META[sec].href}`;
+            for (const [tab, tl] of WAREHOUSE_TABS[sec])
+              if (tab)
+                jumps.push({
+                  label: `${SECTION_META[sec].label} · ${tl}`,
+                  href: `${secHref}/${tab}`,
+                  group: "Stock › Warehouse",
+                  kind: "page",
+                  trail: [
+                    { label: "Stock", href: n.href },
+                    { label: "Warehouse", href: `${n.href}#warehouse` },
+                    { label: SECTION_META[sec].label, href: secHref },
+                    { label: tl, href: `${secHref}/${tab}` },
+                  ],
+                });
+          }
+        for (const mg of n.menu) {
+          // executive report groups live on the dashboard; module groups on the module page
+          const exec = role === "executive";
+          const groupCrumb = {
+            label: mg.title,
+            href: exec ? `${base}#${slug(mg.title)}` : `${n.href}#${slug(mg.title)}`,
+          };
+          const head = exec ? [groupCrumb] : [{ label: n.label, href: n.href }, groupCrumb];
+          for (const l of mg.links) {
+            if (l.tabs) {
+              const hubTabs = l.tabs.map((t) => ({ label: t.label, href: `${base}/${t.href}` }));
+              hubs.push({ label: l.label, tabs: hubTabs });
+              for (const t of l.tabs)
+                jumps.push({
+                  label: t.label,
+                  href: `${base}/${t.href}`,
+                  group: `${n.label} › ${l.label}`,
+                  kind: "page",
+                  trail: [
+                    ...head,
+                    { label: l.label, href: `${base}/${l.href}` },
+                    { label: t.label, href: `${base}/${t.href}` },
+                  ],
+                });
+            } else
+              jumps.push({
+                label: l.label,
+                href: `${base}/${l.href}`,
+                group: `${n.label} › ${mg.title}`,
+                kind: "page",
+                trail: [...head, { label: l.label, href: `${base}/${l.href}` }],
+              });
+          }
+        }
+      } else
+        jumps.push({
+          label: n.label,
+          href: n.href,
+          group: g.title ?? "Home",
+          kind: "page",
+          trail: [{ label: n.label, href: n.href }],
+        });
+    }
+
+  // one-click "new" for everything this person may create
+  const quick: Jump[] = [];
+  if (role !== "executive") {
+    if (isAdmin) {
+      quick.push(
+        { label: "Send stock to a store", href: `${base}/stores/new`, group: "Stores", kind: "action" },
+        {
+          label: "New purchase order",
+          href: `${base}/purchase-orders?new=1`,
+          group: "Buying",
+          kind: "new",
+          keywords: "po",
+        },
+        { label: "Buy stock (what's running out)", href: `${base}/reorder`, group: "Buying", kind: "action" },
+      );
+    }
+    if (role === "store")
+      quick.push({ label: "Request stock", href: `${base}/stores/new`, group: "Buying", kind: "action" });
+    quick.push({
+      label: "Open the POS",
+      href: `${base}/pos`,
+      group: "Selling",
+      kind: "action",
+      keywords: "bill billing counter",
+    });
+    for (const dt of Object.values(DOCTYPES))
+      if (dt.edit.includes(role) && role !== "store")
+        quick.push({
+          label: `New ${dt.label}`,
+          href: `${base}/app/${dt.key}/new`,
+          group: dt.module,
+          kind: "new",
+          keywords: dt.prefix ?? "",
+        });
+  }
+
+  // breadcrumbs: the menu page this screen belongs to
+  const here = [...jumps]
+    .filter((j) => j.href !== base && (pathname === j.href || pathname.startsWith(j.href + "/")))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+  // each crumb is a link: module → its group on the module page → hub → this page
+  const crumbs: { label: string; href?: string }[] = here
+    ? (here.trail ?? [
+        ...(here.group !== "Home" ? [{ label: here.group }] : []),
+        { label: here.label.split(" · ").pop()!, href: here.href },
+      ])
+    : pathname === base
+      ? [{ label: "Dashboard" }]
+      : [];
+  const deeper = here && pathname !== here.href;
+  // the related screens of this page's hub, shown as tabs across the top
+  const hubHere = hubs.find((h) => h.tabs.some((t) => t.href === pathname));
+
   // bottom tabs on mobile (reps and store managers)
   const hasBottom = isRep || role === "store";
   const bottom: NavItem[] =
@@ -584,34 +876,57 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
     if (n.href === base) return pathname === base;
     if (pathname.startsWith(n.href)) return true;
     if (Array.isArray(n.menu))
-      return n.menu.some((g) => g.links.some((l) => pathname.startsWith(`${base}/${l.href}`)));
+      return n.menu.some((g) =>
+        g.links.some((l) => (l.tabs ?? [l]).some((t) => pathname.startsWith(`${base}/${t.href}`))),
+      );
     return false;
   };
 
-  const sidebar = (
+  // the name that pops out beside an icon when the sidebar is folded
+  const showTip = (label: string, el: HTMLElement) =>
+    setTip({ label, top: el.getBoundingClientRect().top + el.offsetHeight / 2 });
+
+  const renderSidebar = (mini: boolean) => (
     <nav className="flex h-full flex-col">
-      <div className="flex items-center gap-2.5 px-5 py-4">
-        <span className="grid h-9 w-9 place-items-center rounded-lg bg-white/10">
+      <div
+        className={`flex items-center gap-2.5 py-4 ${mini ? "justify-center px-2" : "pl-5 pr-10 lg:pr-5"}`}
+      >
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 shadow-lg shadow-blue-900/40">
           <BarChart3 size={18} />
         </span>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold">{data.settings.firmName}</p>
-          <p className="text-xs text-slate-400">{ROLE_LABEL[role]} portal</p>
-        </div>
+        {!mini && (
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">{data.settings.firmName}</p>
+            <p className="text-xs text-slate-400">{ROLE_LABEL[role]} portal</p>
+          </div>
+        )}
       </div>
-      <div className="sidebar-scroll flex-1 space-y-3 overflow-y-auto pb-4 pl-3 pr-2">
+      <div
+        className={`sidebar-scroll flex-1 overflow-y-auto pb-4 ${mini ? "space-y-2 px-2" : "space-y-3 pl-3 pr-2"}`}
+        onScroll={() => setTip(null)}
+      >
         {groups.map((g, gi) => (
           <ul key={gi} className="space-y-0.5">
-            {g.title && (
-              <li className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                {g.title}
-              </li>
-            )}
+            {g.title &&
+              (mini ? (
+                gi > 0 && <li aria-hidden className="mx-3 mb-2 border-t border-white/10" />
+              ) : (
+                <li className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  {g.title}
+                </li>
+              ))}
             {g.items.map((n) => {
               const Icon = n.icon;
-              const cls = `flex w-full items-center gap-3 rounded-lg px-3 py-[7px] text-sm font-medium outline-none transition focus-visible:ring-2 focus-visible:ring-white/40 ${
-                isActive(n) ? "bg-white/10 text-white" : "text-slate-300 hover:bg-white/5 hover:text-white"
+              const cls = `relative flex w-full items-center rounded-lg text-sm font-medium outline-none transition focus-visible:ring-2 focus-visible:ring-white/40 ${
+                mini ? "h-10 justify-center" : "gap-3 px-3 py-[7px]"
+              } ${
+                isActive(n)
+                  ? "bg-gradient-to-r from-white/15 to-white/5 text-white shadow-inner shadow-white/5"
+                  : "text-slate-300 hover:bg-white/5 hover:text-white"
               }`;
+              const dot = !!n.badge && mini && (
+                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-ink-900" />
+              );
               if (n.menu) {
                 const on = fly === n.label;
                 return (
@@ -635,17 +950,20 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
                         window.innerWidth >= 1024 ? router.push(n.href) : setFly(on ? null : n.label)
                       }
                       aria-expanded={on}
+                      aria-label={n.label}
                     >
                       <Icon size={18} />
-                      {n.label}
-                      <ChevronRight
-                        size={16}
-                        className={`ml-auto transition ${on ? "rotate-90 lg:rotate-0" : ""}`}
-                      />
+                      {!mini && n.label}
+                      {!mini && (
+                        <ChevronRight
+                          size={16}
+                          className={`ml-auto transition ${on ? "rotate-90 lg:rotate-0" : ""}`}
+                        />
+                      )}
                     </button>
                     {on && (
                       <div
-                        className="fixed left-64 z-50 hidden pl-3 lg:block"
+                        className={`fixed z-50 hidden pl-3 lg:block ${mini ? "left-[76px]" : "left-64"}`}
                         style={{ top: flyTop }}
                         onMouseEnter={() => open(n.label)}
                         onMouseLeave={close}
@@ -667,7 +985,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
                         )}
                       </div>
                     )}
-                    {on && (
+                    {on && !mini && (
                       <ul className="mt-1 space-y-0.5 pl-9 lg:hidden">
                         {n.menu === "warehouse"
                           ? sections.map((s) => (
@@ -707,11 +1025,20 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
                 );
               }
               return (
-                <li key={n.label}>
-                  <Link href={n.href} className={cls}>
+                <li
+                  key={n.label}
+                  onMouseEnter={
+                    mini
+                      ? (e) => showTip(n.label + (n.badge ? ` (${n.badge})` : ""), e.currentTarget)
+                      : undefined
+                  }
+                  onMouseLeave={mini ? () => setTip(null) : undefined}
+                >
+                  <Link href={n.href} className={cls} aria-label={n.label}>
                     <Icon size={18} />
-                    {n.label}
-                    {!!n.badge && (
+                    {dot}
+                    {!mini && n.label}
+                    {!!n.badge && !mini && (
                       <span className="ml-auto rounded-full bg-red-600 px-1.5 text-[11px] font-semibold text-white">
                         {n.badge}
                       </span>
@@ -724,7 +1051,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
         ))}
       </div>
       <div className="border-t border-white/10 p-3">
-        <div className="flex items-center gap-3 rounded-lg px-2 py-2">
+        <div className={`flex items-center rounded-lg py-2 ${mini ? "flex-col gap-2 px-0" : "gap-3 px-2"}`}>
           <span className="grid h-8 w-8 place-items-center rounded-full bg-white/15 text-xs font-semibold">
             {user.name
               .split(" ")
@@ -732,11 +1059,14 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
               .join("")
               .slice(0, 2)}
           </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{user.name}</p>
-            <p className="truncate text-xs text-slate-400">{user.email}</p>
-          </div>
+          {!mini && (
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium">{user.name}</p>
+              <p className="truncate text-xs text-slate-400">{user.email}</p>
+            </div>
+          )}
           <button
+            hidden={mini}
             onClick={() => window.open("/login", "_blank")}
             className="rounded p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
             title="Sign in as someone else in a new tab"
@@ -759,58 +1089,198 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
     </nav>
   );
 
-  const roleBadge = isAdmin
-    ? "bg-ink-900 text-white"
-    : role === "store"
-      ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
-      : isRep
-        ? "bg-sky-50 text-sky-700 ring-1 ring-sky-200"
-        : "bg-violet-50 text-violet-700 ring-1 ring-violet-200";
-
   return (
     <div className="min-h-screen">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 bg-ink-900 text-white lg:block">
-        {sidebar}
+      <aside
+        className={`on-dark fixed inset-y-0 left-0 z-40 hidden bg-gradient-to-b from-ink-900 to-[#06122a] text-white transition-[width] duration-300 ease-out lg:block ${mini ? "w-[76px]" : "w-64"}`}
+      >
+        {renderSidebar(mini)}
       </aside>
+      <CommandPalette
+        open={palette}
+        onClose={() => setPalette(false)}
+        pages={jumps}
+        actions={quick}
+        base={base}
+      />
+      {mini && tip && (
+        <div
+          className="pointer-events-none fixed left-[84px] z-50 hidden -translate-y-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-lg lg:block"
+          style={{ top: tip.top }}
+        >
+          {tip.label}
+        </div>
+      )}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-slate-900/50" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 bg-ink-900 text-white">
+          <aside className="on-dark absolute inset-y-0 left-0 w-72 bg-ink-900 text-white">
             <button
               className="absolute right-3 top-5 p-1 text-slate-300"
               onClick={() => setMobileOpen(false)}
             >
               <X size={20} />
             </button>
-            {sidebar}
+            {renderSidebar(false)}
           </aside>
         </div>
       )}
 
-      <div className="lg:pl-64">
+      <div className={`transition-[padding] duration-300 ease-out ${mini ? "lg:pl-[76px]" : "lg:pl-64"}`}>
         <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur lg:px-8">
           <button
-            className="rounded p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden"
-            onClick={() => setMobileOpen(true)}
+            className="-ml-1 rounded-lg p-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+            onClick={() => (window.innerWidth >= 1024 ? toggleMini() : setMobileOpen(true))}
+            aria-label="Menu"
+            aria-expanded={!mini}
+            title={`${mini ? "Expand" : "Collapse"} menu (Ctrl+B)`}
           >
             <Menu size={20} />
           </button>
-          <p className="text-sm text-slate-500">
-            <span className="hidden sm:inline">
-              {new Date().toLocaleDateString("en-IN", {
-                weekday: "long",
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-              })}
-            </span>
-            <span className="sm:hidden">
-              {new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}
-            </span>
-          </p>
-          <span className={`badge ml-2 ${roleBadge}`}>{ROLE_LABEL[role]}</span>
-          {role !== "executive" && (
-            <div className="relative ml-auto">
+          {/* where am I: section › page */}
+          <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1 text-sm md:flex">
+            {crumbs.map((c, k) => {
+              const last = k === crumbs.length - 1 && !deeper;
+              return (
+                <span key={k} className="flex min-w-0 items-center gap-1">
+                  {k > 0 && <ChevronRight size={14} className="shrink-0 text-slate-300" />}
+                  {c.href && !last ? (
+                    <Link
+                      href={c.href}
+                      className="truncate rounded-md px-1.5 py-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                    >
+                      {c.label}
+                    </Link>
+                  ) : (
+                    <span
+                      className={`truncate px-1.5 py-1 ${last ? "font-medium text-slate-900" : "text-slate-500"}`}
+                    >
+                      {c.label}
+                    </span>
+                  )}
+                </span>
+              );
+            })}
+            {deeper && (
+              <>
+                <ChevronRight size={14} className="shrink-0 text-slate-300" />
+                <span className="px-1.5 py-1 font-medium text-slate-900">Details</span>
+              </>
+            )}
+          </nav>
+
+          {/* search anything */}
+          <button
+            onClick={() => setPalette(true)}
+            className="ml-auto flex h-9 items-center gap-2 rounded-lg bg-slate-900/[0.04] px-3 text-sm text-slate-500 transition hover:bg-slate-900/[0.07] md:w-72"
+            aria-label="Search"
+          >
+            <Search size={16} />
+            <span className="hidden flex-1 text-left md:inline">Search or jump to…</span>
+            <kbd className="hidden rounded bg-white px-1.5 py-0.5 text-[11px] font-medium text-slate-500 shadow-sm md:inline">
+              Ctrl K
+            </kbd>
+          </button>
+
+          {quick.length > 0 && (
+            <div className="relative">
+              <button
+                onClick={() => setNewOpen((v) => !v)}
+                className="btn-primary h-9 px-3"
+                aria-haspopup="menu"
+                aria-expanded={newOpen}
+              >
+                <Plus size={16} />
+                <span className="hidden sm:inline">New</span>
+              </button>
+              {newOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setNewOpen(false)} />
+                  <div className="menu-pop absolute right-0 z-50 mt-2 max-h-[70vh] w-72 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                    {quick.slice(0, 12).map((qa) => (
+                      <Link
+                        key={qa.href}
+                        href={qa.href}
+                        onClick={() => setNewOpen(false)}
+                        className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                      >
+                        <span className="grid h-6 w-6 place-items-center rounded-md bg-blue-50 text-blue-600">
+                          {qa.kind === "new" ? <Plus size={13} /> : <ArrowRight size={13} />}
+                        </span>
+                        <span className="flex-1">{qa.label}</span>
+                        <span className="text-[11px] text-slate-400">{qa.group}</span>
+                      </Link>
+                    ))}
+                    {quick.length > 12 && (
+                      <button
+                        onClick={() => {
+                          setNewOpen(false);
+                          setPalette(true);
+                        }}
+                        className="w-full rounded-lg px-2.5 py-2 text-left text-xs font-medium text-blue-700 hover:bg-blue-50"
+                      >
+                        {quick.length - 12} more: press Ctrl K and type “new”
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          <div className="relative">
+            <button
+              onClick={() => setDisplayOpen((v) => !v)}
+              className="rounded-lg p-2 text-slate-600 transition hover:bg-slate-100"
+              aria-label="Display settings"
+              title="Theme and row density"
+            >
+              {display.theme === "dark" ? <Moon size={18} /> : <Sun size={18} />}
+            </button>
+            {displayOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setDisplayOpen(false)} />
+                <div className="menu-pop absolute right-0 z-50 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
+                  <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Theme
+                  </p>
+                  <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-900/[0.05] p-1">
+                    {(["light", "dark"] as const).map((t) => (
+                      <button
+                        key={t}
+                        onClick={() => setDisp({ theme: t })}
+                        className={`flex items-center justify-center gap-1.5 rounded-md py-1.5 text-sm font-medium ${
+                          display.theme === t ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"
+                        }`}
+                      >
+                        {t === "light" ? <Sun size={14} /> : <Moon size={14} />}
+                        {t === "light" ? "Light" : "Dark"}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mb-1.5 mt-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Table rows
+                  </p>
+                  <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-900/[0.05] p-1">
+                    {(["comfortable", "compact"] as const).map((d) => (
+                      <button
+                        key={d}
+                        onClick={() => setDisp({ density: d })}
+                        className={`rounded-md py-1.5 text-sm font-medium capitalize ${
+                          display.density === d ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"
+                        }`}
+                      >
+                        {d}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {
+            <div className="relative">
               <button
                 onClick={() => setBellOpen((v) => !v)}
                 className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100"
@@ -844,9 +1314,35 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
                 </div>
               )}
             </div>
-          )}
+          }
         </header>
-        <main className={`mx-auto max-w-7xl p-4 lg:p-8 ${hasBottom ? "pb-24 lg:pb-8" : ""}`}>{children}</main>
+        <main className={`mx-auto max-w-7xl p-4 lg:p-8 ${hasBottom ? "pb-24 lg:pb-8" : ""}`}>
+          {hubHere && (
+            // related screens one click apart, instead of going back to the menu
+            <div className="no-print -mt-2 mb-6 flex items-center gap-1 overflow-x-auto rounded-xl bg-slate-900/[0.04] p-1 lg:-mt-4">
+              <span className="shrink-0 px-2.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                {hubHere.label}
+              </span>
+              {hubHere.tabs.map((t) => (
+                <Link
+                  key={t.href}
+                  href={t.href}
+                  className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                    t.href === pathname
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-500 hover:bg-white/60 hover:text-slate-900"
+                  }`}
+                >
+                  {t.label}
+                </Link>
+              ))}
+            </div>
+          )}
+          {/* each page fades and slides in gently */}
+          <div key={pathname} className="page-in">
+            {children}
+          </div>
+        </main>
       </div>
 
       {hasBottom && (

@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "theme:dark": "node scripts/gen-dark.js"
   },
   "dependencies": {
     "@zxing/browser": "^0.2.1",

@@ -173,3 +173,35 @@ lib/
 
 - After you receive a purchase order it shows a green **Delivered** badge with the date (**Part delivered** if only some came). You see it in three places: "Orders from suppliers" at the top of Buy stock (waiting orders have a Receive button there), on the item's line ("delivered 01 Dec"), and in the Delivered tab of Purchase orders.
 - **Esc** closes the open box, the alerts list or the phone menu. It only closes the top box when one box opened another. **Enter** in a field presses the box's main button, but only when there is just one. **Ctrl+S** saves a document form, **Ctrl+Enter** submits it. In POS, **F2** goes to search (Esc clears it) and **F9** takes payment.
+
+### Look and feel
+
+- Charts use soft gradients, rounded bars and smooth animation. When you hover a bar the others fade back, line points pop out, and a frosted tooltip shows the exact ₹ amount.
+- The menu button (top left) or **Ctrl+B** folds the sidebar down to icons. Hover an icon to see its name; menus still fly out. The choice is remembered.
+- Fewer buttons: row actions sit in one **⋯** menu (delete at the bottom in red). Alerts live only in the bell (top right), not on the dashboard. Dashboards have a soft colour-gradient background.
+- Flat, frame-free layout: sections and number tiles sit straight on the page (a thin coloured line marks each number), tables use light dividers, tabs are underlined, and inputs are soft filled fields. Only things that float (pop-ups, menus, the POS cart) have a white surface (`.panel`).
+- Pie (donut) charts for shares, with the total in the middle; point at a slice and it grows out and shows its amount and %. Admin dashboard: buying vs selling, stock value by section, sales by section, sales by store, where the stock is (warehouse / stores / on the road). Section detail charts (grocery categories, raw imports/exports) live on their own section pages, not the dashboard. Donuts also on Grocery (value by category), Bright Idea (value by supplier), Raw Material (stock by category), Stock (value by warehouse), the store dashboard (how customers paid, stock by section) and the executive dashboard (top customers, money owed by age).
+- **Sales trends** (admin and executive, `/trends`): pick 7 / 30 / 90 days or this month; every figure is compared with the period just before (this month compares the same days of last month). Shows sales, orders, average order and margin with ▲/▼ %, a day-by-day overlay, top selling items, rising and slipping items, sections, stores, customers, and months that dropped 20%+. If sales fall 25%+ behind, the bell shows "Sales down …%". The admin dashboard has Top sellers and Slipping (30 days), and its "Sales this month" tile now compares like-for-like days.
+
+### Fewer clicks & ideas from GSoft ERP
+
+- **Ctrl+K / search box** in the header: jump to any page, open any record (invoice, item, customer, store…) or start something new; recent pages first. **+ New** menu in the header, a **+** next to each document in the mega-menus (straight to a new one), and breadcrumbs.
+- **Schemes & offers** (Selling › Items): % off, ₹ off per unit, buy X get Y free, bill slabs and happy hours, by section / item group / item, with dates. Applied automatically at every POS counter; a hand-typed discount wins.
+- **Credit control** (`/credit`): limits and payment terms per customer; a sales invoice over the limit is blocked; dues, overdue days, ageing donut and one-tap WhatsApp reminders; bell alert for customers over their limit.
+- **WhatsApp**: send POS receipts and submitted invoices; admin "Day summary" (sales by store, cash vs UPI, returns, month so far).
+- **Stock ageing & dead stock** (`/stock-ageing`): FIFO age buckets, dead (60+ days unsold) and slow movers.
+- The admin dashboard no longer has the "Stock value by section" chart.
+- **Menus combined into hubs** (admin, rep and executive portals): e.g. Accounting went from 23 entries to 10 ("Financial statements", "Ledgers", "Receivables & payables", "Banking", …). A hub opens its first screen with a tab strip across the top for its other screens. Breadcrumbs are links (module → group on the module page → hub → page).
+
+### Board-ready UI
+
+- Charts: dashed crosshair with a date pill and pulsing points (line/area), bars that grow in one by one and lift with a value bubble on hover, pie slices that slide out with a counting-up %, lines that draw in. KPI numbers count up; change chips fade in.
+- Corporate palette: navy sidebar, navy→blue gradient buttons, blue/cyan/indigo series (`brand()` in `components/charts.tsx` maps older colours); green/amber/red only for status.
+- Admin dashboard filter bar (MTD / QTD / YTD / 6 months / custom, section, store) driving every chart (`lib/erp/dashboard.ts`); drill-down from charts to the matching report or store page (admin and executive).
+- Target vs actual gauges (sales vs target with "due by today", gross margin, stock turns); targets in Settings (`lib/erp/targets.ts`, `components/Gauge.tsx`).
+- Data grids: sticky column headers, monospace right-aligned figures, compact/comfortable rows.
+- Dark theme: sun/moon menu in the header (also row density), remembered per browser and applied before first paint. `app/theme-dark.css` is generated from the colour classes in use: run `npm run theme:dark` after adding new colour classes.
+- Skeleton screen while loading; pages fade in.
+- Dates are now the computer's own calendar date everywhere (`isoDate` in `lib/utils.ts`). Before, in India between midnight and 5:30 am, and for anything stamped "today", dates came out a day early, which made "this month" look empty on the 1st and 2nd.
+- Demo data stays fresh: if the app hasn't been opened for some days, the store and warehouse counters ring up sales for the missing days on load (`lib/erp/demoTopUp.ts`), so "this month" is never empty. Turn off with `settings.demoTopUp = false`.
+- Dashboard cards show their exact dates (e.g. 01 Dec 2026 – 02 Dec 2026). Esc also closes the New, Display and document Create menus and the store-transfer reject box.

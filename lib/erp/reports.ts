@@ -71,14 +71,14 @@ export interface ReportDef {
 }
 
 const C = {
-  blue: "#2a78d6",
-  orange: "#eb6834",
-  aqua: "#1baf7a",
-  yellow: "#eda100",
-  magenta: "#e87ba4",
-  green: "#008300",
-  violet: "#6250d6",
-  red: "#e34948",
+  blue: "#2563eb",
+  orange: "#0891b2",
+  aqua: "#4f46e5",
+  yellow: "#0ea5e9",
+  magenta: "#818cf8",
+  green: "#14b8a6",
+  violet: "#1e40af",
+  red: "#64748b",
 };
 const SERIES = Object.values(C);
 const todayIso = () => isoDate(today());

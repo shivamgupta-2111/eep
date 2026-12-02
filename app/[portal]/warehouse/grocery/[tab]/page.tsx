@@ -16,8 +16,19 @@ import {
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import type { BacklogStatus, GroceryItem } from "@/lib/types";
-import { Badge, Card, Field, Modal, NoAccess, PageHeader, StatCard, TabLinks, Table } from "@/components/ui";
-import { BarChartBox } from "@/components/charts";
+import {
+  Badge,
+  Card,
+  Field,
+  Modal,
+  NoAccess,
+  PageHeader,
+  RowMenu,
+  StatCard,
+  TabLinks,
+  Table,
+} from "@/components/ui";
+import { BarChartBox, DonutChart, topSlices } from "@/components/charts";
 import { groceryByCategory } from "@/lib/analytics";
 import {
   SECTION_META,
@@ -93,6 +104,12 @@ function Overview() {
   const cats = useMemo(() => groceryByCategory(data), [data]);
   const value = data.grocery.reduce((s, g) => s + totalQty(g) * g.costPrice, 0);
   const retail = data.grocery.reduce((s, g) => s + totalQty(g) * g.sellPrice, 0);
+  const valueByCat = topSlices(
+    [...new Set(data.grocery.map((g) => g.category))].map((c) => ({
+      label: c,
+      value: data.grocery.filter((g) => g.category === c).reduce((s, g) => s + totalQty(g) * g.costPrice, 0),
+    })),
+  );
   const topValue = [...data.grocery]
     .map((g) => ({ name: g.name, value: totalQty(g) * g.costPrice }))
     .sort((a, b) => b.value - a.value)
@@ -148,16 +165,21 @@ function Overview() {
           />
         </Card>
       </div>
-      <Card title="Top items by stock value" subtitle="At cost price">
-        <BarChartBox
-          data={topValue}
-          xKey="name"
-          horizontal
-          money
-          height={320}
-          series={[{ key: "value", label: "Value", color: COLOR }]}
-        />
-      </Card>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card title="Stock value by category" subtitle="At cost price">
+          <DonutChart money centerLabel="Grocery stock" data={valueByCat} side />
+        </Card>
+        <Card title="Top items by stock value" subtitle="At cost price">
+          <BarChartBox
+            data={topValue}
+            xKey="name"
+            horizontal
+            money
+            height={280}
+            series={[{ key: "value", label: "Value", color: COLOR }]}
+          />
+        </Card>
+      </div>
     </div>
   );
 }
@@ -452,48 +474,40 @@ function Inventory() {
                 ₹{g.costPrice} / ₹{g.sellPrice}
               </td>
               <td className="td no-print">
-                <div className="flex justify-end gap-1">
-                  <button
-                    title="Receive stock"
-                    className="rounded p-1.5 text-slate-500 hover:bg-slate-100"
-                    onClick={() => setDialog({ kind: "receive", item: g })}
-                  >
-                    <PackagePlus size={16} />
-                  </button>
-                  <button
-                    title="Adjust count"
-                    className="rounded p-1.5 text-slate-500 hover:bg-slate-100"
-                    onClick={() => setDialog({ kind: "adjust", item: g })}
-                  >
-                    <ArrowRightLeft size={16} />
-                  </button>
-                  <button
-                    title="Edit"
-                    className="rounded p-1.5 text-slate-500 hover:bg-slate-100"
-                    onClick={() => setEditing(g)}
-                  >
-                    <Pencil size={16} />
-                  </button>
-                  {isAdmin && (
-                    <button
-                      title="Delete"
-                      className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600"
-                      onClick={() => {
-                        if (!confirm(`Delete ${g.name}?`)) return;
-                        update((d) => {
-                          d.grocery = d.grocery.filter((x) => x.id !== g.id);
-                        });
-                        logActivity({
-                          section: "grocery",
-                          action: "Item deleted",
-                          itemName: g.name,
-                          delta: -totalQty(g),
-                        });
-                      }}
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  )}
+                <div className="flex justify-end">
+                  <RowMenu
+                    label={`Actions for ${g.name}`}
+                    actions={[
+                      {
+                        label: "Receive stock",
+                        icon: <PackagePlus />,
+                        onClick: () => setDialog({ kind: "receive", item: g }),
+                      },
+                      {
+                        label: "Adjust count",
+                        icon: <ArrowRightLeft />,
+                        onClick: () => setDialog({ kind: "adjust", item: g }),
+                      },
+                      { label: "Edit item", icon: <Pencil />, onClick: () => setEditing(g) },
+                      isAdmin && {
+                        label: "Delete item",
+                        icon: <Trash2 />,
+                        danger: true,
+                        onClick: () => {
+                          if (!confirm(`Delete ${g.name}?`)) return;
+                          update((d) => {
+                            d.grocery = d.grocery.filter((x) => x.id !== g.id);
+                          });
+                          logActivity({
+                            section: "grocery",
+                            action: "Item deleted",
+                            itemName: g.name,
+                            delta: -totalQty(g),
+                          });
+                        },
+                      },
+                    ]}
+                  />
                 </div>
               </td>
             </tr>

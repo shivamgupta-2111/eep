@@ -126,6 +126,12 @@ export interface Settings {
   approvalThreshold: number;
   approveWriteOffs: boolean;
   approveExports: boolean;
+  /** board targets shown as gauges (optional; sensible defaults apply) */
+  salesTarget?: number; // ₹ per month
+  marginTarget?: number; // gross margin %
+  stockTurnTarget?: number; // times a year
+  /** demo mode: fill in counter sales for days the app wasn't opened (default on) */
+  demoTopUp?: boolean;
 }
 
 export interface ErpData {

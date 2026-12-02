@@ -4,7 +4,9 @@ export const uid = () => Math.random().toString(36).slice(2, 10);
 
 export const DAY = 86_400_000;
 export const today = () => new Date(new Date().toDateString());
-export const isoDate = (d: Date) => d.toISOString().slice(0, 10);
+/** yyyy-mm-dd in the computer's own time zone (toISOString would give yesterday in India before 5:30 am) */
+export const isoDate = (d: Date = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const addDays = (d: Date, n: number) => new Date(d.getTime() + n * DAY);
 export const daysUntil = (iso: string) =>
   Math.round((new Date(iso + "T00:00:00").getTime() - today().getTime()) / DAY);
@@ -44,19 +46,19 @@ export const rawExpiry = (r: RawImport) =>
 export const SECTION_META: Record<Section, { label: string; color: string; href: string; blurb: string }> = {
   grocery: {
     label: "Grocery",
-    color: "#1baf7a",
+    color: "#0d9488",
     href: "grocery",
     blurb: "Stock, shelf items, expiry, backlog & suspicious activity",
   },
   "bright-idea": {
     label: "Bright Idea",
-    color: "#eb6834",
+    color: "#4f46e5",
     href: "bright-idea",
     blurb: "Products by supplier & region with low-quantity alerts",
   },
   "raw-material": {
     label: "Raw Material",
-    color: "#2a78d6",
+    color: "#0284c7",
     href: "raw-material",
     blurb: "Unprocessed food — grain, pulse, vegetables, meat. Import & export",
   },

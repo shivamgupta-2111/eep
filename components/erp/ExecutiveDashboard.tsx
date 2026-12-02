@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { ArrowRight, Eye } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -8,12 +9,14 @@ import { accountingKpis, monthlyPL, salesKpis, stockKpis, topParties } from "@/l
 import { REPORTS, defaultFilters } from "@/lib/erp/reports";
 import { EXECUTIVE_LINKS } from "@/lib/erp/modules";
 import { FY_LABEL } from "@/lib/erp/seed";
-import { BarChartBox, LineChartBox } from "@/components/charts";
+import { BarChartBox, DonutChart, LineChartBox, topSlices } from "@/components/charts";
 import { Card, StatCard } from "@/components/ui";
+import TargetGauges from "@/components/TargetGauges";
 import { fmtMoney } from "@/lib/utils";
 
 export default function ExecutiveDashboard() {
   const { data, user } = useStore();
+  const router = useRouter();
   const v = useMemo(() => {
     const acc = accountingKpis(data);
     const sales = salesKpis(data);
@@ -40,6 +43,7 @@ export default function ExecutiveDashboard() {
 
   return (
     <div className="space-y-6">
+      <div aria-hidden className="dash-bg pointer-events-none fixed inset-0 -z-10" />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">
@@ -91,6 +95,8 @@ export default function ExecutiveDashboard() {
         />
       </div>
 
+      <TargetGauges />
+
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <Card title="Income, expenses and profit" subtitle="Last 8 months">
@@ -98,6 +104,8 @@ export default function ExecutiveDashboard() {
               data={v.pl}
               xKey="month"
               money
+              onSelect={() => router.push("/executive/report/profit-and-loss")}
+              selectHint="Click for the Profit and Loss"
               series={[
                 { key: "income", label: "Income", color: "#2a78d6" },
                 { key: "expenses", label: "Expenses", color: "#eb6834" },
@@ -112,6 +120,8 @@ export default function ExecutiveDashboard() {
             xKey="section"
             money
             height={280}
+            onSelect={() => router.push("/executive/report/profitability?groupBy=Section")}
+            selectHint="Click for profitability"
             series={v.cons.chart!.series}
           />
         </Card>
@@ -124,46 +134,82 @@ export default function ExecutiveDashboard() {
             xKey="period"
             money
             height={240}
+            onSelect={() => router.push("/executive/report/cash-flow")}
+            selectHint="Click for the cash flow"
             series={v.cf.chart!.series}
           />
         </Card>
         <Card title="Top customers" subtitle="Sales this year">
-          <BarChartBox
-            data={v.top}
-            xKey="name"
-            horizontal
+          <DonutChart
             money
-            height={240}
-            series={[{ key: "value", label: "Sales", color: "#2a78d6" }]}
+            centerLabel="Sales"
+            onSelect={(sl) =>
+              sl.label !== "Other" &&
+              router.push(`/executive/report/sales-register?party=${encodeURIComponent(sl.label)}`)
+            }
+            data={topSlices(v.top.map((t) => ({ label: String(t.name), value: Number(t.value) })))}
           />
         </Card>
         <Card title="Money owed to us, by age">
-          <BarChartBox
-            data={v.ar.chart!.data!}
-            xKey="bucket"
+          <DonutChart
             money
-            height={240}
-            series={v.ar.chart!.series}
+            centerLabel="Owed to us"
+            onSelect={() => router.push("/executive/report/accounts-receivable")}
+            data={(v.ar.chart!.data! as Record<string, unknown>[]).map((r, i) => ({
+              label: String(r.bucket),
+              value: Number(r[v.ar.chart!.series[0].key] ?? 0),
+              // fresher money green, older money turning red
+              color: ["#10b981", "#84cc16", "#f59e0b", "#f97316", "#ef4444"][i] ?? "#ef4444",
+            }))}
           />
         </Card>
       </div>
 
       <div className="grid gap-5 md:grid-cols-3">
         {EXECUTIVE_LINKS.map((g) => (
-          <section key={g.title} className="card p-5">
+          <section
+            key={g.title}
+            id={g.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}
+            className="card scroll-mt-20 p-5 target:rounded-2xl target:bg-blue-500/[0.06]"
+          >
             <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">{g.title}</h3>
             <ul className="space-y-0.5">
-              {g.links.map((l) => (
-                <li key={l.href}>
-                  <Link
-                    href={`/executive/${l.href}`}
-                    className="group flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
-                  >
-                    {l.label}
-                    <ArrowRight size={14} className="ml-auto opacity-0 transition group-hover:opacity-100" />
-                  </Link>
-                </li>
-              ))}
+              {g.links.map((l) =>
+                l.tabs ? (
+                  <li key={l.href} className="py-1">
+                    <Link
+                      href={`/executive/${l.href}`}
+                      className="block rounded-lg px-2 py-1 text-sm font-medium text-slate-800 hover:bg-slate-50"
+                    >
+                      {l.label}
+                    </Link>
+                    <div className="mt-1 flex flex-wrap gap-1 pl-2">
+                      {l.tabs.map((t) => (
+                        <Link
+                          key={t.href}
+                          href={`/executive/${t.href}`}
+                          className="rounded-md bg-slate-900/[0.04] px-2 py-0.5 text-xs text-slate-600 hover:bg-blue-600 hover:text-white"
+                        >
+                          {t.label}
+                        </Link>
+                      ))}
+                    </div>
+                  </li>
+                ) : (
+                  <li key={l.href}>
+                    <Link
+                      href={`/executive/${l.href}`}
+                      className="group flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+                    >
+                      {l.label}
+                      <ArrowRight
+                        size={14}
+                        className="ml-auto opacity-0 transition group-hover:opacity-100"
+                      />
+                    </Link>
+                  </li>
+                ),
+              )}
             </ul>
           </section>
         ))}

@@ -1,3 +1,4 @@
+import { isoDate } from "@/lib/utils";
 // warehouse → store pipeline: request, approve, pack, dispatch, receive
 import type { ErpData, Section, User } from "../types";
 import type { Rec, Row } from "./types";
@@ -173,7 +174,7 @@ export function dispatch(
   if (!t || t.stage !== "Packed") return "Pack the transfer before dispatching it";
   if (!can(u, "dispatch", t)) return "You don't handle these sections";
   if (!info.vehicleNo.trim() || !info.driver.trim()) return "Enter the vehicle number and driver";
-  const date = (when ?? new Date()).toISOString().slice(0, 10);
+  const date = isoDate(when ?? new Date());
   for (const row of t.rows!) {
     if (!(row.pickedQty > 0)) continue;
     const it = item(d, row.itemCode)!;
@@ -208,7 +209,7 @@ export function dispatch(
   t.dispatchedAt = stamp(when);
   const eta = new Date(t.dispatchedAt);
   eta.setDate(eta.getDate() + (Number(st.deliveryDays) || 1));
-  t.eta = info.eta || eta.toISOString().slice(0, 10);
+  t.eta = info.eta || isoDate(eta);
   log(
     t,
     "In transit",
@@ -233,7 +234,7 @@ export function receive(
   if (!t || t.stage !== "In transit") return "Only a transfer in transit can be received";
   if (!can(u, "receive", t)) return "Only this store's manager (or an admin) can receive it";
   const st = storeByName(d, t.store)!;
-  const date = (when ?? new Date()).toISOString().slice(0, 10);
+  const date = isoDate(when ?? new Date());
   let lossValue = 0;
   const lossBySec = new Map<string, number>();
   for (const row of t.rows!) {
@@ -378,7 +379,7 @@ export function storeStock(d: ErpData, st: Rec) {
     .filter((x) => x.qty > 0 || x.incoming > 0 || last.has(x.code));
 }
 
-export function storeSummary(d: ErpData, st: Rec, today = new Date().toISOString().slice(0, 10)) {
+export function storeSummary(d: ErpData, st: Rec, today = isoDate()) {
   const stock = storeStock(d, st);
   const mine = transfers(d).filter((t) => t.store === st.name && t.docstatus === 1);
   const bills = recs(d, "pos-invoice").filter(
@@ -387,7 +388,7 @@ export function storeSummary(d: ErpData, st: Rec, today = new Date().toISOString
   const sign = (b: Rec) => (b.isReturn ? -1 : 1);
   const since = new Date(today);
   since.setDate(since.getDate() - 6);
-  const week = since.toISOString().slice(0, 10);
+  const week = isoDate(since);
   return {
     stockValue: round2(stock.reduce((s, x) => s + x.value, 0)),
     items: stock.filter((x) => x.qty > 0).length,

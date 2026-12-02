@@ -1,4 +1,5 @@
 "use client";
+import { isoDate } from "@/lib/utils";
 
 import Link from "next/link";
 import { Check, ClipboardCheck, PackageCheck, Send, Truck, X } from "lucide-react";
@@ -106,11 +107,11 @@ export function TransferCard({ t, href, showStore = true }: { t: Rec; href: stri
   const since = [t.requestedAt, t.approvedAt, t.packedAt, t.dispatchedAt, t.receivedAt][
     Math.max(0, stageIndex(t.stage))
   ];
-  const late = t.stage === "In transit" && t.eta && t.eta < new Date().toISOString().slice(0, 10);
+  const late = t.stage === "In transit" && t.eta && t.eta < isoDate();
   return (
     <Link
       href={href}
-      className="block rounded-xl border border-slate-200 bg-white p-3 transition hover:border-slate-300 hover:shadow-sm"
+      className="block rounded-xl bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition hover:shadow-md"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span className="whitespace-nowrap text-sm font-semibold">{t.name}</span>

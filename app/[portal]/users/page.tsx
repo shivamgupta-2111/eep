@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Power } from "lucide-react";
 import { useStore } from "@/lib/store";
 import type { Section, User } from "@/lib/types";
-import { Badge, Field, Modal, NoAccess, PageHeader, Table } from "@/components/ui";
+import { Badge, Field, Modal, NoAccess, PageHeader, RowMenu, Table } from "@/components/ui";
 import { SECTION_META, uid } from "@/lib/utils";
 import { recs } from "@/lib/erp/ledger";
 
@@ -98,28 +98,33 @@ export default function Users() {
               {flagCount(u.name) ? <Badge tone="danger">{flagCount(u.name)}</Badge> : 0}
             </td>
             <td className="td">
-              <button
-                disabled={u.id === user!.id}
-                onClick={() =>
-                  update((d) => {
-                    const x = d.users.find((y) => y.id === u.id)!;
-                    x.active = !x.active;
-                  })
-                }
-                className="disabled:cursor-not-allowed"
-                title={u.id === user!.id ? "You can't disable yourself" : "Toggle access"}
-              >
-                {u.active ? <Badge tone="good">Active</Badge> : <Badge tone="muted">Disabled</Badge>}
-              </button>
+              {u.active ? <Badge tone="good">Active</Badge> : <Badge tone="muted">Disabled</Badge>}
             </td>
             <td className="td text-right">
-              <button
-                className="rounded p-1.5 text-slate-500 hover:bg-slate-100"
-                onClick={() => setEditing(u)}
-                title="Edit"
-              >
-                <Pencil size={16} />
-              </button>
+              <RowMenu
+                label={`Actions for ${u.name}`}
+                actions={[
+                  { label: "Edit", icon: <Pencil />, onClick: () => setEditing(u) },
+                  {
+                    label: u.active ? "Turn off access" : "Turn on access",
+                    icon: <Power />,
+                    danger: u.active,
+                    disabled: u.id === user!.id,
+                    hint: u.id === user!.id ? "You can't turn off your own access" : undefined,
+                    onClick: () => {
+                      if (
+                        u.active &&
+                        !confirm(`Turn off access for ${u.name}? They won't be able to sign in.`)
+                      )
+                        return;
+                      update((d) => {
+                        const x = d.users.find((y) => y.id === u.id)!;
+                        x.active = !x.active;
+                      });
+                    },
+                  },
+                ]}
+              />
             </td>
           </tr>
         ))}
@@ -273,7 +278,7 @@ function UserForm({
           {ALL.map((s) => (
             <label
               key={s}
-              className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              className="flex items-center gap-2 rounded-lg bg-slate-900/[0.035] px-3 py-2 text-sm"
             >
               <input
                 type="checkbox"

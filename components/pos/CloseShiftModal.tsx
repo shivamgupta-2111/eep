@@ -200,7 +200,7 @@ export function ZReport({ d, closing }: { d: ErpData; closing: Rec }) {
 export function ZReportModal({ d, closing, onDone }: { d: ErpData; closing: Rec; onDone: () => void }) {
   return (
     <Modal open onClose={onDone} title="Shift closed">
-      <div className="max-h-[55vh] overflow-y-auto rounded-lg border border-slate-200 p-3">
+      <div className="max-h-[55vh] overflow-y-auto rounded-lg bg-slate-900/[0.035] p-3">
         <ZReport d={d} closing={closing} />
       </div>
       <div className="mt-4 flex gap-2">

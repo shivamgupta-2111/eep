@@ -119,7 +119,7 @@ export default function RequestStock() {
               />
             </div>
             {found.length > 0 && (
-              <ul className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-200">
+              <ul className="mt-2 divide-y divide-slate-100 rounded-lg bg-slate-900/[0.035]">
                 {found.map((i) => {
                   const meta = SECTION_META[i.section as "grocery"];
                   const have = inWh(i.name);
@@ -167,7 +167,7 @@ export default function RequestStock() {
                         {l.qty > have ? " · more than the warehouse has" : ""}
                       </p>
                     </div>
-                    <div className="flex items-center rounded-lg border border-slate-200">
+                    <div className="flex items-center rounded-lg bg-slate-900/[0.035]">
                       <button
                         className="grid h-9 w-9 place-items-center"
                         aria-label="Less"
@@ -208,7 +208,7 @@ export default function RequestStock() {
           </div>
         </div>
 
-        <div className="card h-fit space-y-3 p-4 lg:sticky lg:top-[72px]">
+        <div className="panel h-fit space-y-3 p-4 lg:sticky lg:top-[72px]">
           {st && (
             <p className="text-sm">
               For <span className="font-semibold">{st.storeName}</span>

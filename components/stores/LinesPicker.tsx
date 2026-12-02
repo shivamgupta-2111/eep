@@ -42,7 +42,7 @@ export default function LinesPicker({
         />
       </div>
       {found.length > 0 && (
-        <ul className="mt-1 max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
+        <ul className="mt-1 max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-lg bg-slate-900/[0.035]">
           {found.map((i) => (
             <li key={i.code}>
               <button
@@ -63,7 +63,7 @@ export default function LinesPicker({
           ))}
         </ul>
       )}
-      <ul className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-200">
+      <ul className="mt-3 divide-y divide-slate-100 rounded-lg bg-slate-900/[0.035]">
         {lines.map((l) => {
           const it = byCode.get(l.itemCode);
           const over = it ? l.qty > it.qty : false;
@@ -76,7 +76,7 @@ export default function LinesPicker({
                   {over ? " · more than there is" : ""}
                 </p>
               </div>
-              <div className="flex items-center rounded-lg border border-slate-200">
+              <div className="flex items-center rounded-lg bg-slate-900/[0.035]">
                 <button
                   type="button"
                   className="grid h-8 w-8 place-items-center"

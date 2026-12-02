@@ -1,9 +1,10 @@
+import { isoDate } from "@/lib/utils";
 // what the warehouse is running out of, and turning that into purchase orders
 import type { ErpData, Section, User } from "../types";
 import { getRec, isoAdd, recs, round2, totalItemQty, warehousesFor, legacyQty } from "./ledger";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => isoDate();
 
 export type ReorderStatus = "Out" | "Short for stores" | "Low" | "On order" | "OK";
 

@@ -1,3 +1,4 @@
+import { isoDate } from "@/lib/utils";
 // a store's back office: stock counts, write-offs, sending stock back, expenses, bank deposits, P&L
 import type { ErpData, Section, User } from "../types";
 import type { Rec, Row } from "./types";
@@ -6,9 +7,9 @@ import { sourceOf, storeById } from "./stores";
 import { pushActivity } from "../actions";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => isoDate();
 const stamp = (when?: Date) => (when ?? new Date()).toISOString();
-const dateOf = (when?: Date) => (when ?? new Date()).toISOString().slice(0, 10);
+const dateOf = (when?: Date) => isoDate(when ?? new Date());
 
 /** each store has its own cash-in-hand account */
 export const storeCashAccount = (st: Rec) => `cash-${String(st.name).toLowerCase()}`;

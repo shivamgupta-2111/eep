@@ -16,6 +16,8 @@ import {
   Trash2,
   LogOut,
   X,
+  Tag,
+  MessageCircle,
 } from "lucide-react";
 import type { Rec } from "@/lib/erp/types";
 import { useStore } from "@/lib/store";
@@ -39,6 +41,8 @@ import {
 } from "@/lib/erp/pos";
 import { SECTION_META, fmtDateTime } from "@/lib/utils";
 import { Modal, modalOpen } from "@/components/ui";
+import { withSchemes } from "@/lib/erp/schemes";
+import { billText, waLink } from "@/lib/erp/credit";
 import LinkInput from "@/components/erp/LinkInput";
 import Scanner from "@/components/Scanner";
 import Receipt, { printReceipt, rs } from "./Receipt";
@@ -92,7 +96,9 @@ export default function Terminal({
     [items],
   );
   const inCart = useMemo(() => new Map(cart.lines.map((l) => [l.itemCode, l.qty])), [cart.lines]);
-  const totals = useMemo(() => cartTotals(data, cart), [data, cart]);
+  // offers apply by themselves; a discount typed by hand always wins
+  const priced = useMemo(() => withSchemes(data, cart), [data, cart]);
+  const totals = useMemo(() => cartTotals(data, priced.cart), [data, priced]);
   const customers = useMemo(() => listForLink(data, "customer"), [data]);
   const customerOpts = useMemo(
     () => [...customers, { value: OTHER, label: "Others", hint: "Type a name" }],
@@ -190,7 +196,7 @@ export default function Terminal({
     const e = run((d) => {
       const s = openShiftOf(d, user!);
       if (!s) return "Your shift is closed";
-      const r = completeSale(d, user!, s, cart, payments);
+      const r = completeSale(d, user!, s, withSchemes(d, cart).cart, payments);
       if ("error" in r) return r.error;
       name = r.name;
     });
@@ -308,7 +314,7 @@ export default function Terminal({
         )}
       </div>
       <ul className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto">
-        {cart.lines.map((l) => {
+        {priced.cart.lines.map((l) => {
           const lt = totals.rows!.find((r) => r.itemCode === l.itemCode);
           const open = editing === l.itemCode;
           return (
@@ -321,11 +327,18 @@ export default function Terminal({
                   <p className="truncate text-sm font-medium">{l.itemName}</p>
                   <p className="text-xs text-slate-500">
                     {rs(l.rate)}
-                    {l.discountPct ? <span className="text-emerald-700"> · -{l.discountPct}%</span> : null}
+                    {l.discountPct ? (
+                      <span className="text-emerald-700"> · -{+l.discountPct.toFixed(1)}%</span>
+                    ) : null}
+                    {l.scheme && (
+                      <span className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-emerald-700">
+                        <Tag size={11} /> {l.scheme}
+                      </span>
+                    )}
                     {l.gstRate ? ` · GST ${l.gstRate}%` : ""}
                   </p>
                 </button>
-                <div className="flex items-center rounded-lg border border-slate-200">
+                <div className="flex items-center rounded-lg bg-slate-900/[0.035]">
                   <button
                     className="grid h-8 w-8 place-items-center text-slate-600 hover:bg-slate-50"
                     aria-label={`Less ${l.itemName}`}
@@ -419,12 +432,12 @@ export default function Terminal({
                   aria-label="Bill discount percent"
                   className="w-14 rounded border border-slate-200 px-1.5 py-0.5 text-right text-xs tabular-nums"
                   inputMode="decimal"
-                  value={cart.billDiscountPct || ""}
+                  value={priced.cart.billDiscountPct || ""}
                   placeholder="0"
                   onChange={(e) => {
                     const v = Number(e.target.value) || 0;
                     if (v > maxDisc) return say(`You can give up to ${maxDisc}% off`);
-                    setCart((c) => ({ ...c, billDiscountPct: v }));
+                    setCart((c) => ({ ...c, billDiscountPct: v, billScheme: undefined }));
                   }}
                 />
                 %
@@ -433,6 +446,11 @@ export default function Terminal({
                 {totals.discountAmount > 0 ? "-" + rs(totals.discountAmount) : rs(0)}
               </dd>
             </div>
+          )}
+          {priced.cart.billScheme && (
+            <p className="flex items-center gap-1 text-[11px] font-medium text-emerald-700">
+              <Tag size={11} /> {priced.cart.billScheme}
+            </p>
           )}
           <div className="flex justify-between text-xs text-slate-500">
             <dt>GST included</dt>
@@ -608,7 +626,7 @@ export default function Terminal({
         </div>
 
         {/* cart (tablet and up) */}
-        <div className="card sticky top-[72px] hidden h-[calc(100vh-180px)] min-h-[460px] overflow-hidden md:block">
+        <div className="panel sticky top-[72px] hidden h-[calc(100vh-180px)] min-h-[460px] overflow-hidden md:block">
           {cartPanel}
         </div>
       </div>
@@ -688,13 +706,24 @@ export default function Terminal({
                 </p>
               </div>
             )}
-            <div className="max-h-[50vh] overflow-y-auto rounded-lg border border-slate-200 p-3">
+            <div className="max-h-[50vh] overflow-y-auto rounded-lg bg-slate-900/[0.035] p-3">
               <Receipt d={data} bill={receiptBill} />
             </div>
             <div className="mt-4 flex gap-2">
               <button className="btn-ghost flex-1" onClick={printReceipt}>
                 <Printer size={16} /> Print
               </button>
+              <a
+                className="btn flex-1 bg-emerald-600 text-white hover:bg-emerald-700"
+                target="_blank"
+                rel="noreferrer"
+                href={waLink(
+                  String(getRec(data, "customer", receiptBill.customer)?.phone ?? ""),
+                  billText(data.settings.firmName, receiptBill),
+                )}
+              >
+                <MessageCircle size={16} /> WhatsApp
+              </a>
               <button
                 className="btn-primary flex-1"
                 autoFocus

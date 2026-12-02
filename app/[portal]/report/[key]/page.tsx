@@ -286,7 +286,7 @@ export default function ReportPage() {
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="pin-first min-w-full">
-            <thead className="sticky top-0 bg-slate-50">
+            <thead className="grid-head sticky top-0 bg-slate-50">
               <tr>
                 {r.columns.map((c) => (
                   <th
