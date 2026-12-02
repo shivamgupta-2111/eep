@@ -1,6 +1,7 @@
 import type { ErpData } from "../types";
 import type { Account, AccountType, ErpCore, Rec, RootType } from "./types";
 import { addDays, isoDate, today, usdR } from "../utils";
+import { taxName, taxSplit } from "./tax";
 import { CC, WH, allGL, normParty, recordSLE, round2 } from "./ledger";
 
 type A = [
@@ -24,8 +25,8 @@ const ACCOUNTS: A[] = [
   ["stock-assets", "Stock Assets", "1140", "current-assets", true, "Asset"],
   ["stock", "Stock In Hand", "1141", "stock-assets", false, "Asset", "Stock"],
   ["tax-assets", "Tax Assets", "1150", "current-assets", true, "Asset"],
-  ["in-cgst", "Input Tax CGST", "1151", "tax-assets", false, "Asset", "Tax"],
-  ["in-sgst", "Input Tax SGST", "1152", "tax-assets", false, "Asset", "Tax"],
+  ["in-cgst", "Input Tax Credit GST (federal)", "1151", "tax-assets", false, "Asset", "Tax"],
+  ["in-sgst", "Input Tax Credit HST (provincial)", "1152", "tax-assets", false, "Asset", "Tax"],
   ["fixed-assets", "Fixed Assets", "1200", "assets", true, "Asset"],
   ["equipment", "Warehouse Equipment", "1210", "fixed-assets", false, "Asset", "Fixed Asset"],
   ["vehicles", "Vehicles", "1220", "fixed-assets", false, "Asset", "Fixed Asset"],
@@ -35,8 +36,8 @@ const ACCOUNTS: A[] = [
   ["current-liabilities", "Current Liabilities", "2100", "liabilities", true, "Liability"],
   ["creditors", "Creditors", "2110", "current-liabilities", false, "Liability", "Payable"],
   ["duties-taxes", "Duties and Taxes", "2120", "current-liabilities", true, "Liability"],
-  ["out-cgst", "Output Tax CGST", "2121", "duties-taxes", false, "Liability", "Tax"],
-  ["out-sgst", "Output Tax SGST", "2122", "duties-taxes", false, "Liability", "Tax"],
+  ["out-cgst", "GST Payable (federal)", "2121", "duties-taxes", false, "Liability", "Tax"],
+  ["out-sgst", "HST Payable (provincial)", "2122", "duties-taxes", false, "Liability", "Tax"],
   ["salary-payable", "Salary Payable", "2130", "current-liabilities", false, "Liability", "Payable"],
   ["loans", "Loans (Liabilities)", "2200", "liabilities", true, "Liability"],
   ["loan", "RBC Term Loan", "2210", "loans", false, "Liability", "Loan"],
@@ -93,12 +94,12 @@ const GROCERY_TAX: Record<string, number> = {
   Oils: 5,
   Dairy: 5,
   Bakery: 5,
-  Snacks: 12,
-  Beverages: 12,
+  Snacks: 13,
+  Beverages: 13,
   Spices: 5,
-  Household: 18,
-  "Personal Care": 18,
-  Sauces: 12,
+  Household: 13,
+  "Personal Care": 13,
+  Sauces: 13,
   Meat: 5,
   Seafood: 5,
 };
@@ -171,36 +172,31 @@ export function buildCore(d: ErpData, rnd: () => number): ErpCore {
   );
 
   /* tax templates */
-  for (const rate of [5, 12, 18]) {
+  for (const rate of [5, 13]) {
+    const tax = taxName(rate);
     R("tax-template").push({
       id: id(),
-      name: `Output GST ${rate}%`,
+      name: `Output ${tax} ${rate}%`,
       templateType: "Sales",
-      rows: [
-        { account: "out-cgst", description: `CGST ${rate / 2}%`, rate: rate / 2 },
-        { account: "out-sgst", description: `SGST ${rate / 2}%`, rate: rate / 2 },
-      ],
+      rows: taxSplit(rate).map((t) => ({ account: t.out, description: t.label, rate: t.rate })),
     });
     R("tax-template").push({
       id: id(),
-      name: `Input GST ${rate}%`,
+      name: `Input ${tax} ${rate}%`,
       templateType: "Purchase",
-      rows: [
-        { account: "in-cgst", description: `CGST ${rate / 2}%`, rate: rate / 2 },
-        { account: "in-sgst", description: `SGST ${rate / 2}%`, rate: rate / 2 },
-      ],
+      rows: taxSplit(rate).map((t) => ({ account: t.in, description: t.label, rate: t.rate })),
     });
   }
-  R("tax-template").push({ id: id(), name: "Nil Rated", templateType: "Sales", rows: [] });
+  R("tax-template").push({ id: id(), name: "Zero Rated", templateType: "Sales", rows: [] });
 
   /* item groups */
   const groups: [string, string, number | null][] = [
     ["All Item Groups", "", null],
     ["Grocery", "All Item Groups", null],
     ...Object.entries(GROCERY_TAX).map(([g, r]) => [g, "Grocery", r] as [string, string, number]),
-    ["Bright Idea", "All Item Groups", 18],
-    ["Lighting", "Bright Idea", 18],
-    ["Electrical", "Bright Idea", 18],
+    ["Bright Idea", "All Item Groups", 13],
+    ["Lighting", "Bright Idea", 13],
+    ["Electrical", "Bright Idea", 13],
     ["Raw Material", "All Item Groups", 0],
     ["Grain", "Raw Material", 0],
     ["Pulse", "Raw Material", 0],

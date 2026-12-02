@@ -989,11 +989,11 @@ const accountsPayable: ReportDef = {
 
 const gstSummary: ReportDef = {
   key: "gst-summary",
-  label: "GST Summary",
+  label: "GST/HST Summary",
   module: "Accounting",
   roles: ["admin", "executive"],
   description:
-    "Output tax collected on sales, input tax paid on purchases, and the net GST payable each month.",
+    "Output tax collected on sales, input tax paid on purchases, and the net GST/HST to remit to the CRA each month.",
   filters: ["from", "to"],
   run: (d, f) => {
     const ps = periods(f.from, f.to, "Monthly");
@@ -1027,10 +1027,10 @@ const gstSummary: ReportDef = {
     return {
       columns: [
         { key: "period", label: "Month" },
-        { key: "outCgst", label: "Output CGST", type: "money" },
-        { key: "outSgst", label: "Output SGST", type: "money" },
-        { key: "inCgst", label: "Input CGST", type: "money" },
-        { key: "inSgst", label: "Input SGST", type: "money" },
+        { key: "outCgst", label: "Output GST (federal)", type: "money" },
+        { key: "outSgst", label: "Output HST (provincial)", type: "money" },
+        { key: "inCgst", label: "ITC GST (federal)", type: "money" },
+        { key: "inSgst", label: "ITC HST (provincial)", type: "money" },
         { key: "net", label: "Net payable", type: "money" },
       ],
       rows: [...rows, { period: "Total", _bold: true, ...t }],
@@ -1048,12 +1048,12 @@ const gstSummary: ReportDef = {
         { label: "Output tax", value: fm(t.outCgst + t.outSgst) },
         { label: "Input tax credit", value: fm(t.inCgst + t.inSgst) },
         {
-          label: t.net >= 0 ? "Net GST payable" : "Net GST credit",
+          label: t.net >= 0 ? "Net GST/HST payable" : "Net GST/HST refund",
           value: fm(Math.abs(t.net)),
           tone: t.net > 0 ? "warn" : "good",
         },
       ],
-      note: "Older sales recorded before GST invoicing was added carry no tax lines.",
+      note: "Older sales recorded before GST invoicing was added carry no tax lines. GST is the federal 5 %; HST adds the provincial 8 % (13 % in all).",
     };
   },
 };
@@ -1793,7 +1793,7 @@ const posRegister: ReportDef = {
       .sort((a, b) => b.postingDate.localeCompare(a.postingDate) || b.name.localeCompare(a.name));
     const sign = (b: any) => (b.isReturn ? -1 : 1);
     const byMode = (b: any) => {
-      const o: Record<string, number> = { cash: 0, upi: 0, card: 0 };
+      const o: Record<string, number> = { cash: 0, debit: 0, card: 0 };
       for (const p of b.payments ?? []) {
         const k = String(p.mode).toLowerCase();
         const v = p.amount - (p.mode === "Cash" ? b.changeAmount : 0);
@@ -1807,18 +1807,18 @@ const posRegister: ReportDef = {
     const modeTot = bills.reduce(
       (s, b) => {
         const m = byMode(b);
-        return { cash: s.cash + m.cash, upi: s.upi + m.upi, card: s.card + m.card };
+        return { cash: s.cash + m.cash, debit: s.debit + m.debit, card: s.card + m.card };
       },
-      { cash: 0, upi: 0, card: 0 },
+      { cash: 0, debit: 0, card: 0 },
     );
 
     // chart: takings per day split by mode
     const days = new Map<string, Record<string, any>>();
     for (const b of [...bills].reverse()) {
-      const r = days.get(b.postingDate) ?? { day: b.postingDate.slice(5), cash: 0, upi: 0, card: 0 };
+      const r = days.get(b.postingDate) ?? { day: b.postingDate.slice(5), cash: 0, debit: 0, card: 0 };
       const m = byMode(b);
       r.cash += m.cash;
-      r.upi += m.upi;
+      r.debit += m.debit;
       r.card += m.card;
       days.set(b.postingDate, r);
     }
@@ -1830,7 +1830,7 @@ const posRegister: ReportDef = {
       data: [...days.values()],
       series: [
         { key: "cash", label: "Cash", color: C.aqua },
-        { key: "upi", label: "UPI", color: C.blue },
+        { key: "debit", label: "Debit", color: C.blue },
         { key: "card", label: "Card", color: C.orange },
       ],
     };
@@ -1862,7 +1862,7 @@ const posRegister: ReportDef = {
           tax: 0,
           total: 0,
           cash: 0,
-          upi: 0,
+          debit: 0,
           card: 0,
         };
         if (b.isReturn) r.returns++;
@@ -1873,7 +1873,7 @@ const posRegister: ReportDef = {
         r.total += sign(b) * b.roundedTotal;
         const md = byMode(b);
         r.cash += md.cash;
-        r.upi += md.upi;
+        r.debit += md.debit;
         r.card += md.card;
         m.set(k, r);
       }
@@ -1882,7 +1882,7 @@ const posRegister: ReportDef = {
       else rows.sort((a, b) => b.total - a.total);
       for (const r of rows) r.avg = r.bills ? r.total / r.bills : 0;
       const tot: Record<string, any> = { name: "Total", _bold: true };
-      for (const k of ["bills", "returns", "qty", "net", "tax", "total", "cash", "upi", "card"])
+      for (const k of ["bills", "returns", "qty", "net", "tax", "total", "cash", "debit", "card"])
         tot[k] = rows.reduce((s, r) => s + r[k], 0);
       tot.avg = tot.bills ? tot.total / tot.bills : 0;
       return {
@@ -1896,7 +1896,7 @@ const posRegister: ReportDef = {
           money("total", "Takings"),
           money("avg", "Avg bill"),
           money("cash", "Cash"),
-          money("upi", "UPI"),
+          money("debit", "Debit"),
           money("card", "Card"),
         ],
         rows: [...rows, tot],
@@ -1909,8 +1909,8 @@ const posRegister: ReportDef = {
     if (f.groupBy === "Cashier") return grouped((b) => b.cashier, "Cashier");
     if (f.groupBy === "Counter") return grouped((b) => b.posProfile, "Counter");
     if (f.groupBy === "Payment mode") {
-      const rows = (["cash", "upi", "card"] as const).map((k) => ({
-        name: k === "upi" ? "UPI" : k[0].toUpperCase() + k.slice(1),
+      const rows = (["cash", "debit", "card"] as const).map((k) => ({
+        name: k[0].toUpperCase() + k.slice(1),
         bills: bills.filter((b) => (b.payments ?? []).some((p: any) => p.mode.toLowerCase() === k)).length,
         amount: modeTot[k],
         share: takings ? (modeTot[k] / takings) * 100 : 0,
@@ -1989,7 +1989,7 @@ const posRegister: ReportDef = {
       credit: b.isReturn ? 0 : (b.outstandingAmount ?? 0),
     }));
     const tot: Record<string, any> = { date: "", voucherNo: "Total", _bold: true };
-    for (const k of ["net", "tax", "total", "cash", "upi", "card", "credit"])
+    for (const k of ["net", "tax", "total", "cash", "debit", "card", "credit"])
       tot[k] = rows.reduce((s, r: any) => s + r[k], 0);
     return {
       columns: [
@@ -2003,7 +2003,7 @@ const posRegister: ReportDef = {
         money("tax", "GST"),
         money("total", "Total"),
         money("cash", "Cash"),
-        money("upi", "UPI"),
+        money("debit", "Debit"),
         money("card", "Card"),
         money("credit", "On account"),
       ],

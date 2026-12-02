@@ -18,6 +18,8 @@ import { fmtMoney } from "@/lib/utils";
 export default function ExecutiveDashboard() {
   const { data, user } = useStore();
   const router = useRouter();
+  const base = `/${user!.role}`;
+  const isExec = user!.role === "executive";
   const v = useMemo(() => {
     const acc = accountingKpis(data);
     const sales = salesKpis(data);
@@ -54,9 +56,15 @@ export default function ExecutiveDashboard() {
             {data.settings.firmName} · financial year {FY_LABEL}
           </p>
         </div>
-        <span className="badge bg-slate-100 text-slate-600 ring-1 ring-slate-200">
-          <Eye size={12} /> View-only access
-        </span>
+        {isExec ? (
+          <span className="badge bg-slate-100 text-slate-600 ring-1 ring-slate-200">
+            <Eye size={12} /> View-only access
+          </span>
+        ) : (
+          <span className="badge bg-violet-50 text-violet-700 ring-1 ring-violet-200">
+            <Eye size={12} /> Executive view · what the board sees
+          </span>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -85,7 +93,7 @@ export default function ExecutiveDashboard() {
         />
         <StatCard label="We owe suppliers" value={fmtMoney(v.acc.payable)} />
         <StatCard
-          label={v.acc.gstPayable >= 0 ? "GST payable" : "GST credit"}
+          label={v.acc.gstPayable >= 0 ? "GST/HST payable" : "GST/HST refund"}
           value={fmtMoney(Math.abs(v.acc.gstPayable))}
         />
         <StatCard
@@ -107,7 +115,7 @@ export default function ExecutiveDashboard() {
               data={v.pl}
               xKey="month"
               money
-              onSelect={() => router.push("/executive/report/profit-and-loss")}
+              onSelect={() => router.push(`${base}/report/profit-and-loss`)}
               selectHint="Click for the Profit and Loss"
               series={[
                 { key: "income", label: "Income", color: "#2a78d6" },
@@ -123,7 +131,7 @@ export default function ExecutiveDashboard() {
             xKey="section"
             money
             height={280}
-            onSelect={() => router.push("/executive/report/profitability?groupBy=Section")}
+            onSelect={() => router.push(`${base}/report/profitability?groupBy=Section`)}
             selectHint="Click for profitability"
             series={v.cons.chart!.series}
           />
@@ -137,7 +145,7 @@ export default function ExecutiveDashboard() {
             xKey="period"
             money
             height={240}
-            onSelect={() => router.push("/executive/report/cash-flow")}
+            onSelect={() => router.push(`${base}/report/cash-flow`)}
             selectHint="Click for the cash flow"
             series={v.cf.chart!.series}
           />
@@ -148,7 +156,7 @@ export default function ExecutiveDashboard() {
             centerLabel="Sales"
             onSelect={(sl) =>
               sl.label !== "Other" &&
-              router.push(`/executive/report/sales-register?party=${encodeURIComponent(sl.label)}`)
+              router.push(`${base}/report/sales-register?party=${encodeURIComponent(sl.label)}`)
             }
             data={topSlices(v.top.map((t) => ({ label: String(t.name), value: Number(t.value) })))}
           />
@@ -157,7 +165,7 @@ export default function ExecutiveDashboard() {
           <DonutChart
             money
             centerLabel="Owed to us"
-            onSelect={() => router.push("/executive/report/accounts-receivable")}
+            onSelect={() => router.push(`${base}/report/accounts-receivable`)}
             data={(v.ar.chart!.data! as Record<string, unknown>[]).map((r, i) => ({
               label: String(r.bucket),
               value: Number(r[v.ar.chart!.series[0].key] ?? 0),
@@ -181,7 +189,7 @@ export default function ExecutiveDashboard() {
                 l.tabs ? (
                   <li key={l.href} className="py-1">
                     <Link
-                      href={`/executive/${l.href}`}
+                      href={`${base}/${l.href}`}
                       className="block rounded-lg px-2 py-1 text-sm font-medium text-slate-800 hover:bg-slate-50"
                     >
                       {l.label}
@@ -190,7 +198,7 @@ export default function ExecutiveDashboard() {
                       {l.tabs.map((t) => (
                         <Link
                           key={t.href}
-                          href={`/executive/${t.href}`}
+                          href={`${base}/${t.href}`}
                           className="rounded-md bg-slate-900/[0.04] px-2 py-0.5 text-xs text-slate-600 hover:bg-violet-500 hover:text-white"
                         >
                           {t.label}
@@ -201,7 +209,7 @@ export default function ExecutiveDashboard() {
                 ) : (
                   <li key={l.href}>
                     <Link
-                      href={`/executive/${l.href}`}
+                      href={`${base}/${l.href}`}
                       className="group flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
                     >
                       {l.label}
@@ -223,7 +231,8 @@ export default function ExecutiveDashboard() {
 
 /** cash coming in and going out this week and this month, from the forecast */
 function CashOutlook() {
-  const { data } = useStore();
+  const { data, user } = useStore();
+  const base = `/${user!.role}`;
   const f = useMemo(() => cashForecast(data), [data]);
   const cols = [
     { label: "This week", t: f.horizons.week },
@@ -231,7 +240,7 @@ function CashOutlook() {
   ];
   return (
     <Link
-      href="/executive/cash-forecast"
+      href={`${base}/cash-forecast`}
       className="card group block transition hover:-translate-y-0.5 hover:shadow-lg"
       aria-label="Open the cash flow forecast"
     >

@@ -107,7 +107,7 @@ export function seedStores(d: ErpData, rnd: () => number) {
       disabled: false,
       payments: [
         { mode: "Cash", account: `cash-${code.toLowerCase()}`, isDefault: true },
-        { mode: "UPI", account: "hdfc", isDefault: false },
+        { mode: "Debit", account: "hdfc", isDefault: false },
         { mode: "Card", account: "hdfc", isDefault: false },
       ],
     });
@@ -482,7 +482,7 @@ export function posShift(
     r.payments =
       int(0, 9) < 5
         ? [{ mode: "Cash", account: prof.payments[0].account, amount: Math.ceil(total / 5) * 5 }]
-        : [{ mode: int(0, 4) ? "UPI" : "Card", account: "hdfc", amount: total }];
+        : [{ mode: int(0, 4) ? "Debit" : "Card", account: "hdfc", amount: total }];
     // loyalty members (once there are some): about 2 in 5 bills, and now and then they pay part with points
     const members = (d.loyalty?.members ?? []).filter(
       (m) => m.joinedOn <= day(n) && (!prof.storeId || !m.storeId || m.storeId === prof.storeId),

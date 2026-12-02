@@ -494,7 +494,7 @@ function Rules({ settings, editable }: { settings: LoyaltySettings; editable: bo
             {num(
               "maxRedeemPct",
               "Most of a bill paid with points (%)",
-              "The rest is paid by cash, card or UPI",
+              "The rest is paid by cash, debit or card",
             )}
             {num("welcomeBonus", "Welcome bonus (points)", "Given when a member joins")}
             {num("birthdayBonus", "Birthday bonus (points)", "Given with the birthday wish, once a year")}

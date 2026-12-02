@@ -92,7 +92,7 @@ export default function SupplierDetail() {
             </p>
             <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
               <div>
-                <dt className="text-xs text-slate-500">GSTIN</dt>
+                <dt className="text-xs text-slate-500">GST/HST No.</dt>
                 <dd className="font-mono text-xs">{sup.gstin}</dd>
               </div>
               <div>

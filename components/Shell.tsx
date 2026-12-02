@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
+  Briefcase,
   AppWindow,
   PackagePlus,
   BarChart3,
@@ -660,6 +661,18 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
                   { label: "Warehouse", href: `${base}/warehouse`, icon: Warehouse, menu: "warehouse" },
                 ],
               },
+              {
+                title: "Executive",
+                items: [
+                  { label: "Executive overview", href: `${base}/executive`, icon: Briefcase },
+                  ...EXECUTIVE_LINKS.map((g, i) => ({
+                    label: g.title,
+                    href: `${base}/${g.links[0].href}`,
+                    icon: [Wallet, BarChart3, Boxes][i] ?? FileText,
+                    menu: [g],
+                  })),
+                ],
+              },
               { title: "ERP", items: moduleItems },
               {
                 title: "Operations",
@@ -789,11 +802,16 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
         for (const mg of n.menu) {
           // executive report groups live on the dashboard; module groups on the module page
           const exec = role === "executive";
+          const execGroup = EXECUTIVE_LINKS.includes(mg);
           const groupCrumb = {
             label: mg.title,
-            href: exec ? `${base}#${slug(mg.title)}` : `${n.href}#${slug(mg.title)}`,
+            href: exec
+              ? `${base}#${slug(mg.title)}`
+              : execGroup
+                ? `${base}/executive#${slug(mg.title)}`
+                : `${n.href}#${slug(mg.title)}`,
           };
-          const head = exec ? [groupCrumb] : [{ label: n.label, href: n.href }, groupCrumb];
+          const head = exec || execGroup ? [groupCrumb] : [{ label: n.label, href: n.href }, groupCrumb];
           for (const l of mg.links) {
             if (l.tabs) {
               const hubTabs = l.tabs.map((t) => ({ label: t.label, href: `${base}/${t.href}` }));
@@ -909,7 +927,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
   const close = () => {
     timer.current = setTimeout(() => setFly(null), 160);
   };
-  const isActive = (n: NavItem) => {
+  const matches = (n: NavItem) => {
     if (n.href === base) return pathname === base;
     if (pathname.startsWith(n.href)) return true;
     if (Array.isArray(n.menu))
@@ -918,6 +936,14 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
       );
     return false;
   };
+  // one highlighted item: a report in both the Executive menu and an ERP module lights up the module
+  const isExecItem = (n: NavItem) => Array.isArray(n.menu) && n.menu.some((g) => EXECUTIVE_LINKS.includes(g));
+  const allItems = groups.flatMap((g) => g.items);
+  const activeItem =
+    role === "executive"
+      ? allItems.find(matches)
+      : (allItems.find((n) => !isExecItem(n) && matches(n)) ?? allItems.find(matches));
+  const isActive = (n: NavItem) => n === activeItem;
 
   // the name that pops out beside an icon when the sidebar is folded
   const showTip = (label: string, el: HTMLElement) =>

@@ -130,7 +130,7 @@ function Dashboard() {
               target="_blank"
               rel="noreferrer"
               className="btn bg-emerald-500 text-white hover:bg-emerald-600"
-              title="Today's sales by store, cash and UPI, as a WhatsApp message"
+              title="Today's sales by store, cash and debit/card, as a WhatsApp message"
             >
               <MessageCircle size={16} /> Day summary
             </a>

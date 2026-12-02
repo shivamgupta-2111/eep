@@ -428,7 +428,7 @@ export default function Terminal({
         <dl className="space-y-1 text-sm">
           <div className="flex justify-between text-slate-600">
             <dt>
-              {count} item{count === 1 ? "" : "s"} at MRP
+              {count} item{count === 1 ? "" : "s"} at shelf price
             </dt>
             <dd className="tabular-nums">{rs(totals.grossTotal)}</dd>
           </div>

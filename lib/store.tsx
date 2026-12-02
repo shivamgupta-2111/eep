@@ -8,7 +8,7 @@ import { seedSchemes } from "./erp/schemes";
 import { keepDemoFresh } from "./erp/demoTopUp";
 import { performAction, pushActivity, submitInDraft } from "./actions";
 
-const DATA_KEY = "erp-data-v7"; // v7: dollars, Canadian stores, mixed food range
+const DATA_KEY = "erp-data-v8"; // v8: GST/HST, debit instead of UPI (v7: dollars, Canadian stores)
 // each browser tab keeps its own login (sessionStorage), so admin, rep and executive
 // can be open side by side. The last login per role is remembered for new tabs.
 const SESSION_KEY = "erp-session-v1";

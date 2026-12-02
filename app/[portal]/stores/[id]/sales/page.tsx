@@ -162,7 +162,7 @@ export default function StoreSales() {
             height={230}
             series={[
               { key: "cash", label: "Cash", color: "#1baf7a" },
-              { key: "digital", label: "UPI / card", color: "#2a78d6" },
+              { key: "digital", label: "Debit / card", color: "#2a78d6" },
             ]}
           />
         </div>

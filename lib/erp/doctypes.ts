@@ -24,6 +24,7 @@ import {
   totalItemQty,
   warehousesFor,
 } from "./ledger";
+import { splitTaxAmount } from "./tax";
 import { checkPointsPayment, pointsAfterBill } from "./loyalty";
 import { creditBlock } from "./credit";
 import { FY_LABEL, FY_START } from "./seed";
@@ -732,7 +733,9 @@ const PAYMENT_ENTRY: DocType = {
       hidden: (r) => r.paymentType !== "Internal Transfer",
     }),
     f("amount", "Amount", "currency", { required: true }),
-    f("mode", "Mode of payment", "select", { options: ["Bank Transfer", "UPI", "Cheque", "Cash", "Card"] }),
+    f("mode", "Mode of payment", "select", {
+      options: ["Bank Transfer", "Interac e-Transfer", "Cheque", "Cash", "Card"],
+    }),
     f("referenceNo", "Reference / cheque no.", "text"),
     f("remarks", "Remarks", "textarea", { wide: true }),
   ],
@@ -2088,7 +2091,7 @@ const PRICE_LIST: DocType = {
   fields: [
     f("name", "Price list name", "text", { required: true }),
     f("priceListType", "Type", "select", { options: ["Selling", "Buying"] }),
-    f("currency", "Currency", "select", { options: ["CAD", "USD", "INR"] }),
+    f("currency", "Currency", "select", { options: ["CAD", "USD"] }),
     f("enabled", "Enabled", "check"),
   ],
   tables: [
@@ -2133,7 +2136,7 @@ const CUSTOMER: DocType = {
       options: ["Individual", "Retail", "Dealer", "Commercial"],
     }),
     f("territory", "Territory", "select", { options: ["Local", "North", "South", "East", "West", "Export"] }),
-    f("gstin", "GSTIN", "text"),
+    f("gstin", "GST/HST No.", "text"),
     f("phone", "Phone", "text"),
     f("email", "Email", "text"),
     f("creditLimit", "Credit limit", "currency"),
@@ -2380,7 +2383,7 @@ const BANK_TRANSACTION: DocType = {
 
 /* ---------- point of sale ---------- */
 
-export const POS_MODES = ["Cash", "UPI", "Card"] as const;
+export const POS_MODES = ["Cash", "Debit", "Card"] as const;
 
 /** GST % for an item: its own group, else the parent group */
 export function gstOf(d: ErpData, code: string): number {
@@ -2396,7 +2399,7 @@ export function gstOf(d: ErpData, code: string): number {
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
 const isCash = (p: Row) => p.mode === "Cash" || p.account === "cash";
 
-/* shelf prices are MRP, so GST is already inside them */
+/* shelf prices include GST/HST, so the tax is worked out of them */
 function computePOS(d: ErpData, r: Rec) {
   r.rows ??= [];
   r.payments ??= [];
@@ -2430,13 +2433,7 @@ function computePOS(d: ErpData, r: Rec) {
   r.discountAmount = round2(gross - r.grandTotal);
   r.taxes = [...byRate.entries()]
     .sort((a, b) => a[0] - b[0])
-    .flatMap(([rate, amt]) => {
-      const half = round2(amt / 2);
-      return [
-        { account: "out-cgst", description: `CGST ${rate / 2}%`, rate: rate / 2, amount: half },
-        { account: "out-sgst", description: `SGST ${rate / 2}%`, rate: rate / 2, amount: round2(amt - half) },
-      ];
-    });
+    .flatMap(([rate, amt]) => splitTaxAmount(rate, amt));
   r.roundedTotal = round2(r.grandTotal);
   r.roundingAdjustment = round2(r.roundedTotal - r.grandTotal);
   for (const p of r.payments) p.amount = round2(Number(p.amount) || 0);
@@ -2528,7 +2525,8 @@ const POS_INVOICE: DocType = {
   module: "Selling",
   prefix: "POS",
   submittable: true,
-  description: "A counter bill from the point of sale. Prices include GST; paid by cash, UPI or card.",
+  description:
+    "A counter bill from the point of sale. Prices include GST/HST; paid by cash, debit, card or Maple Points.",
   title: (r) => (r.isReturn ? `Return · ${r.customer || ""}` : r.customer || "Counter sale"),
   rateSource: "selling",
   fields: [
@@ -2553,7 +2551,7 @@ const POS_INVOICE: DocType = {
         f("itemCode", "Item", "link", { link: "item", width: 220 }),
         f("itemName", "Item name", "readonly", { width: 200 }),
         f("qty", "Qty", "number", { width: 80 }),
-        f("rate", "MRP", "currency", { width: 100 }),
+        f("rate", "Shelf price", "currency", { width: 100 }),
         f("discountPct", "Disc %", "number", { width: 80 }),
         f("amount", "Amount", "readonly", { width: 110 }),
         f("gstRate", "GST %", "readonly", { width: 70 }),
@@ -2728,7 +2726,7 @@ const POS_PROFILE: DocType = {
     disabled: false,
     payments: [
       { mode: "Cash", account: "cash", isDefault: true },
-      { mode: "UPI", account: "hdfc", isDefault: false },
+      { mode: "Debit", account: "hdfc", isDefault: false },
       { mode: "Card", account: "hdfc", isDefault: false },
     ],
   }),
@@ -3095,7 +3093,7 @@ const STORE: DocType = {
         disabled: false,
         payments: [
           { mode: "Cash", account: cash, isDefault: true },
-          { mode: "UPI", account: "hdfc", isDefault: false },
+          { mode: "Debit", account: "hdfc", isDefault: false },
           { mode: "Card", account: "hdfc", isDefault: false },
         ],
       });
@@ -3680,7 +3678,7 @@ export function receiptFromPO(d: ErpData, poId: string, u: User): Rec | null {
     supplier: sup?.name ?? "",
     purchaseOrder: po.id,
     rows,
-    taxTemplate: po.section === "bright-idea" ? "Input GST 18%" : "Input GST 5%",
+    taxTemplate: po.section === "bright-idea" ? "Input HST 13%" : "Input GST 5%",
   });
 }
 

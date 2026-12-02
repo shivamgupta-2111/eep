@@ -31,7 +31,7 @@ export default function CloseShiftModal({
   if (open !== lastOpen) {
     setLastOpen(open);
     if (open) {
-      // card and UPI come from the bank statement; cash has to be counted
+      // card and debit come from the bank statement; cash has to be counted
       setCounted(
         Object.fromEntries(s.modes.filter((m) => m.mode !== "Cash").map((m) => [m.mode, String(m.expected)])),
       );

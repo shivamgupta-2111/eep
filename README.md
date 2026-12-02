@@ -83,12 +83,12 @@ Hover over Warehouse in the sidebar and a popup shows the three sections.
 
 **Point of Sale** (sidebar → Point of Sale, or the POS tab on a rep's phone)
 
-- Two counters out of the box: Grocery Counter (sells from the grocery shelf) and Bright Idea Counter. Each is a POS Profile with its warehouse, price list, payment modes (Cash, UPI, Card and the account each goes to), the most discount a rep can give, and whether credit sales are allowed.
+- Two counters out of the box: Grocery Counter (sells from the grocery shelf) and Bright Idea Counter. Each is a POS Profile with its warehouse, price list, payment modes (Cash, Debit, Card, Points and the account each goes to), the most discount a rep can give, and whether credit sales are allowed.
 - Open a shift with the cash in the drawer, then ring up bills: tap items, search, type or scan a barcode (USB scanner or phone camera). F2 jumps to search and F9 opens payment.
 - Line and bill discounts (reps are capped by the profile), split payments, quick cash buttons with change, an 80 mm receipt to print, and holding a bill to serve the next customer.
 - Returns against any earlier bill. You can only return what's still left on it, and the refund matches what the customer actually paid.
 - Close the shift by counting the drawer. Any difference is booked to Cash Over / Short, and a Z report prints.
-- Shelf prices are MRP, so GST is inside the price. Each bill posts sales, CGST/SGST, round off and cost of goods to the ledger, takes stock off the shelf, and counts towards the cashier's sales target.
+- Shelf prices include GST/HST. Each bill posts sales, GST (federal) and HST (provincial), round off and cost of goods to the ledger, takes stock off the shelf, and counts towards the cashier's sales target.
 - POS Register report: by bill, day, cashier, counter, payment mode or item. Executives can see it too.
 
 **Items**: Items, Item Groups and Price Lists (Standard Selling, Wholesale, Standard Buying).
@@ -188,7 +188,7 @@ lib/
 - **Ctrl+K / search box** in the header: jump to any page, open any record (invoice, item, customer, store…) or start something new; recent pages first. **+ New** menu in the header, a **+** next to each document in the mega-menus (straight to a new one), and breadcrumbs.
 - **Schemes & offers** (Selling › Items): % off, $ off per unit, buy X get Y free, bill slabs and happy hours, by section / item group / item, with dates. Applied automatically at every POS counter; a hand-typed discount wins.
 - **Credit control** (`/credit`): limits and payment terms per customer; a sales invoice over the limit is blocked; dues, overdue days, ageing donut and one-tap WhatsApp reminders; bell alert for customers over their limit.
-- **WhatsApp**: send POS receipts and submitted invoices; admin "Day summary" (sales by store, cash vs UPI, returns, month so far).
+- **WhatsApp**: send POS receipts and submitted invoices; admin "Day summary" (sales by store, cash vs debit/card, returns, month so far).
 - **Stock ageing & dead stock** (`/stock-ageing`): FIFO age buckets, dead (60+ days unsold) and slow movers.
 - The admin dashboard no longer has the "Stock value by section" chart.
 - **Menus combined into hubs** (admin, rep and executive portals): e.g. Accounting went from 23 entries to 10 ("Financial statements", "Ledgers", "Receivables & payables", "Banking", …). A hub opens its first screen with a tab strip across the top for its other screens. Breadcrumbs are links (module → group on the module page → hub → page).
@@ -335,3 +335,21 @@ lib/
 
 - **Purchase orders** lists every order (7 rows, then the full report). The status filter (Open, Draft, Ordered, Part delivered, Delivered, Cancelled, All) is only in the full report, which opens in a new tab. Links with `?tab=received` and similar still open on that status, with a "Show all orders" link.
 - **Pie charts no longer shake on hover.** The hovered slice used to slide out from under the pointer, which counted as leaving it, so it slid back and forth. Now hover only switches when you reach another slice and clears when you leave the chart. The slide-out is also smaller.
+
+## Executive view in the admin portal
+
+Admins get everything the executive portal has, under a new **Executive** group in the sidebar:
+
+- **Executive overview** (`/admin/executive`): the executive dashboard, with headline KPIs, cash flow forecast, targets vs actual, P&L trend, and the report index.
+- **Financial statements**, **Sales & purchasing**, **Stock & tax**: the same report flyouts the executive sees.
+
+Sales trends, Credit control, Cash forecast, Stock ageing, Stores and Loyalty were already in the admin Operations group. When a report appears in both the Executive menu and an ERP module, only the ERP module is highlighted in the sidebar.
+
+## Everything in dollars and Canadian tax
+
+- All amounts are in Canadian dollars. Currency choices are CAD and USD.
+- Sales tax is Canadian: **GST 5 %** (federal) on basic goods, and **HST 13 %** (5 % federal + 8 % provincial) on everything else. Tax templates are Output/Input GST 5 %, Output/Input HST 13 % and Zero Rated. The two parts post to *GST Payable (federal)* and *HST Payable (provincial)*, with the matching Input Tax Credit accounts.
+- The **GST/HST Summary** report shows output tax, input tax credits (ITC) and the net to remit to the CRA.
+- Payment modes are Cash, **Debit** (Interac), Card and Maple Points. Supplier payments can be by Interac e-Transfer.
+- Suppliers have a **GST/HST No.** (business number); shelf price replaces MRP on POS bills.
+- Stored data moved to `erp-data-v8`, so the sample data rebuilds once with the new tax and payment modes.

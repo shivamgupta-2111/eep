@@ -62,14 +62,14 @@ export function seedDocs(d: ErpData, rnd: () => number) {
     customer: "Prakash Lighting",
     postingDate: day(20),
     validTill: day(5),
-    taxTemplate: "Output GST 18%",
+    taxTemplate: "Output HST 13%",
     rows: [row("LED Bulb", 100), row("Emergency Lamp", 20)],
   });
   const q4 = make("quotation", {
     customer: "HomeStore",
     postingDate: day(34),
     validTill: day(19),
-    taxTemplate: "Output GST 18%",
+    taxTemplate: "Output HST 13%",
     rows: [row("Table Lamp", 15)],
   });
   if (q4) q4.status = "Lost";
@@ -90,7 +90,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
       postingDate: day(44),
       dueDate: day(14),
       updateStock: true,
-      taxTemplate: "Output GST 18%",
+      taxTemplate: "Output HST 13%",
       rows: [row("Ceiling Fan", 6), row("Extension Board", 20)],
     }),
   );
@@ -100,7 +100,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
       postingDate: day(38),
       dueDate: day(8),
       updateStock: true,
-      taxTemplate: "Nil Rated",
+      taxTemplate: "Zero Rated",
       rows: [row("Wheat", 600), row("Chickpeas", 250)],
     }),
   );
@@ -111,7 +111,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
       dueDate: day(-4),
       updateStock: true,
       priceList: "Wholesale",
-      taxTemplate: "Output GST 12%",
+      taxTemplate: "Output HST 13%",
       rows: [row("Potato Chips", 80), row("Instant Ramen", 40), row("Tomato Ketchup", 24)],
     }),
   );
@@ -130,7 +130,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
       postingDate: day(9),
       dueDate: day(-21),
       updateStock: true,
-      taxTemplate: "Output GST 18%",
+      taxTemplate: "Output HST 13%",
       rows: [row("LED Bulb", 60), row("Emergency Lamp", 8)],
     }),
   );
@@ -140,7 +140,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
   const dn1 = make("delivery-note", {
     customer: "Global Agri Exports",
     postingDate: day(18),
-    taxTemplate: "Nil Rated",
+    taxTemplate: "Zero Rated",
     vehicleNo: "ON BTRK 223",
     driver: "VRL Logistics",
     rows: [row("Maize", 400), row("Mung Beans", 150)],
@@ -153,7 +153,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
   make("delivery-note", {
     customer: "Al Noor Trading",
     postingDate: day(4),
-    taxTemplate: "Nil Rated",
+    taxTemplate: "Zero Rated",
     vehicleNo: "ON CXLM 901",
     driver: "Maersk",
     rows: [row("Onion", 300)],
@@ -296,7 +296,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
     supplier: "Lumen India",
     postingDate: day(7),
     supplierInvoiceNo: "LI-4471",
-    taxTemplate: "Input GST 18%",
+    taxTemplate: "Input HST 13%",
     rows: [row("LED Bulb", 200), row("Ceiling Fan", 10)],
   });
   if (prRaw)

@@ -9,7 +9,7 @@ import { rs } from "./Receipt";
 
 const ICON: Record<string, React.ElementType> = {
   Cash: Banknote,
-  UPI: Smartphone,
+  Debit: Smartphone,
   Card: CreditCard,
   Points: Gift,
 };
@@ -192,7 +192,7 @@ export default function PayModal({
                   <input
                     className="input mt-2"
                     placeholder={
-                      m.mode === "UPI" ? "UPI ref / UTR (optional)" : "Card last 4 / approval code (optional)"
+                      m.mode === "Debit" ? "Interac ref (optional)" : "Card last 4 / approval code (optional)"
                     }
                     value={ref[m.mode] ?? ""}
                     onChange={(e) => setRef((r) => ({ ...r, [m.mode]: e.target.value }))}

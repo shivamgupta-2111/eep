@@ -457,7 +457,7 @@ export function daySummary(d: ErpData, now = new Date()) {
     now.toLocaleDateString("en-CA", { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
     "",
     `Sales today: *${fmt(sells.reduce((s, t) => s + t.amount, 0))}* (${sells.length} entries)`,
-    `Counter bills: ${bills} · Cash ${fmt(cash)} · UPI/card ${fmt(digital)}`,
+    `Counter bills: ${bills} · Cash ${fmt(cash)} · Debit/card ${fmt(digital)}`,
     returns ? `Returns: ${fmt(returns)}` : "",
     `Purchases today: ${fmt(buys.reduce((s, t) => s + t.amount, 0))}`,
     "",

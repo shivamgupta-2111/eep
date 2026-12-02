@@ -132,7 +132,7 @@ export default function StoreView({ st, dashboard = false }: { st: Rec; dashboar
             height={230}
             series={[
               { key: "cash", label: "Cash", color: "#1baf7a" },
-              { key: "digital", label: "UPI / card", color: "#2a78d6" },
+              { key: "digital", label: "Debit / card", color: "#2a78d6" },
             ]}
           />
         </div>
@@ -162,7 +162,7 @@ export default function StoreView({ st, dashboard = false }: { st: Rec; dashboar
             centerLabel="Takings"
             data={[
               { label: "Cash", value: sales.reduce((t, x) => t + x.cash, 0), color: "#1baf7a" },
-              { label: "UPI / card", value: sales.reduce((t, x) => t + x.digital, 0), color: "#2a78d6" },
+              { label: "Debit / card", value: sales.reduce((t, x) => t + x.digital, 0), color: "#2a78d6" },
             ]}
           />
         </Card>

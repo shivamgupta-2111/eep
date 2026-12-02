@@ -23,7 +23,7 @@ export function seedPOS(d: ErpData, rnd: () => number) {
 
   const payments = (cashAcc = "cash") => [
     { mode: "Cash", account: cashAcc, isDefault: true },
-    { mode: "UPI", account: "hdfc", isDefault: false },
+    { mode: "Debit", account: "hdfc", isDefault: false },
     { mode: "Card", account: "hdfc", isDefault: false },
   ];
   recs(d, "pos-profile").push(
@@ -113,11 +113,11 @@ export function seedPOS(d: ErpData, rnd: () => number) {
         k < 0.5
           ? [{ mode: "Cash", account: "cash", amount: tender(total) }]
           : k < 0.85
-            ? [{ mode: "UPI", account: "hdfc", amount: total, reference: `UPI${int(100000, 999999)}` }]
+            ? [{ mode: "Debit", account: "hdfc", amount: total, reference: `INT${int(100000, 999999)}` }]
             : k < 0.93
               ? [{ mode: "Card", account: "hdfc", amount: total, reference: `XX${int(1000, 9999)}` }]
               : [
-                  { mode: "UPI", account: "hdfc", amount: round2(total / 2) },
+                  { mode: "Debit", account: "hdfc", amount: round2(total / 2) },
                   { mode: "Cash", account: "cash", amount: round2(total - round2(total / 2)) },
                 ];
       const done = run("pos-invoice", r, u);
