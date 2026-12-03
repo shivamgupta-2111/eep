@@ -68,6 +68,7 @@ import { DOCTYPES } from "@/lib/erp/doctypes";
 import { creditRows } from "@/lib/erp/credit";
 import { celebrations } from "@/lib/erp/loyalty";
 import CommandPalette, { rememberVisit, type Jump } from "@/components/CommandPalette";
+import AiAssistant from "@/components/AiAssistant";
 
 const SECTION_ICON: Record<Section, React.ElementType> = {
   grocery: ShoppingBasket,
@@ -1205,6 +1206,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
         actions={quick}
         base={base}
       />
+      <AiAssistant base={base} />
       {mini && tip && (
         <div
           className="pointer-events-none fixed left-[84px] z-50 hidden -translate-y-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-lg lg:block"
