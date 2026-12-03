@@ -26,6 +26,24 @@ for (const cls of [...set].sort()) {
   const shade = shadeS ? +shadeS : null;
   let op = opS ? (opS.startsWith("[") ? +opS.slice(1, -1) : +opS / 100) : 1;
   let val = null;
+  // gradient stops: light stops turn into dark tints, strong ones (buttons, icons) stay
+  if (prop === "from" || prop === "via" || prop === "to") {
+    let g = null;
+    if (col === "white") g = `rgba(17,29,49,${+Math.min(1, op * 0.9).toFixed(3)})`;
+    else if (col === "black") g = null;
+    else if (col === "slate" || col === "gray") g = shade != null && shade <= 200 ? hexA(slateDark[shade] ?? "#15223a", op) : null;
+    else if (colors[col] && shade != null && shade <= 200) g = hexA(colors[col][500], (shade <= 50 ? 0.12 : shade <= 100 ? 0.16 : 0.22) * op);
+    if (!g) continue;
+    let sel = `.dark .${esc(cls)}:not(.on-dark *)`;
+    if (pre === "hover:") sel += ":hover";
+    if (pre === "group-hover:") sel = `.dark .group:hover .${esc(cls)}:not(.on-dark *)`;
+    const decl =
+      prop === "from" ? `--tw-gradient-from:${g} var(--tw-gradient-from-position)`
+      : prop === "to" ? `--tw-gradient-to:${g} var(--tw-gradient-to-position)`
+      : `--tw-gradient-stops:var(--tw-gradient-from), ${g} var(--tw-gradient-via-position), var(--tw-gradient-to)`;
+    out.push(`${sel}{${decl}}`);
+    continue;
+  }
   if (col === "white") {
     if (prop === "text") continue; // white text stays white
     if (prop === "bg") val = op < 1 ? hexA(SURF.white, Math.max(op, 0.6)) : SURF.white;

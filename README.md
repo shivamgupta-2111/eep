@@ -181,7 +181,7 @@ lib/
 - Fewer buttons: row actions sit in one **⋯** menu (delete at the bottom in red). Alerts live only in the bell (top right), not on the dashboard. Dashboards have a soft colour-gradient background.
 - Flat, frame-free layout: sections and number tiles sit straight on the page (a thin coloured line marks each number), tables use light dividers, tabs are underlined, and inputs are soft filled fields. Only things that float (pop-ups, menus, the POS cart) have a white surface (`.panel`).
 - Pie (donut) charts for shares, with the total in the middle; point at a slice and it grows out and shows its amount and %. Admin dashboard: buying vs selling, stock value by section, sales by section, sales by store, where the stock is (warehouse / stores / on the road). Section detail charts (grocery categories, raw imports/exports) live on their own section pages, not the dashboard. Donuts also on Grocery (value by category), Bright Idea (value by supplier), Raw Material (stock by category), Stock (value by warehouse), the store dashboard (how customers paid, stock by section) and the executive dashboard (top customers, money owed by age).
-- **Sales trends** (admin and executive, `/trends`): pick 7 / 30 / 90 days or this month; every figure is compared with the period just before (this month compares the same days of last month). Shows sales, orders, average order and margin with ▲/▼ %, a day-by-day overlay, top selling items, rising and slipping items, sections, stores, customers, and months that dropped 20%+. If sales fall 25%+ behind, the bell shows "Sales down …%". The admin dashboard has Top sellers and Slipping (30 days), and its "Sales this month" tile now compares like-for-like days.
+- **Sales trends** (admin and executive, `/trends`): pick 7 / 30 / 90 days or this month; every figure is compared with the period just before (this month compares the same days of last month). Shows sales, orders, average order and margin with ▲/▼ %, a day-by-day overlay, top selling items, rising and slipping items, sections, stores, customers, and months that dropped 20%+. If sales fall 25%+ behind, the bell shows "Sales down …%". The admin dashboard's "Sales this month" tile compares like-for-like days. (Top sellers is on Sales trends, not the dashboard.)
 
 ### Fewer clicks & ideas from GSoft ERP
 
@@ -353,3 +353,38 @@ Sales trends, Credit control, Cash forecast, Stock ageing, Stores and Loyalty we
 - Payment modes are Cash, **Debit** (Interac), Card and Maple Points. Supplier payments can be by Interac e-Transfer.
 - Suppliers have a **GST/HST No.** (business number); shelf price replaces MRP on POS bills.
 - Stored data moved to `erp-data-v8`, so the sample data rebuilds once with the new tax and payment modes.
+
+## Infographic cards
+
+A row of four infographic cards sits near the top of the admin and executive dashboards. Each card has one big number, a small picture that explains it, and a one-line takeaway. Click a card to open the page behind it.
+
+- **Admin dashboard** (the cards follow the filter bar):
+  - **Sales:** a sparkline for the period, the change against the period before, and the best day or month.
+  - **Sales by section:** a split bar with each section's share and the section that brings in the most.
+  - **Stock health:** a ring showing the % of Grocery and Bright Idea items above their re-order level, plus out of stock, running low and expiring soon. Opens Buy stock.
+  - **Stock to stores:** open transfers at each step (Requested → Approved → Packed → On road), how many are urgent and the value on the road.
+- **Executive dashboard:**
+  - **Revenue:** the last full month against the month before, an 8-month sparkline, and the current month so far.
+  - **Net profit:** a net-margin ring and how much of every $1 of revenue we keep.
+  - **Cash cover:** cash and bank shown against what we owe suppliers and what customers owe us.
+  - **Owed to us, by age:** money customers owe, split into 0–30, 31–60, 61–90 and 90+ days.
+- Code: `components/InfographicCards.tsx` has the building blocks (`InfoCard`, `Spark`, `Ring`, `SplitBar`, `StepChain`, `VsBars`), and `components/DashInfographics.tsx` builds the two dashboard rows. Styles are the `.info-*` rules in `app/globals.css`, including dark mode. The animations are turned off when the system asks for reduced motion.
+
+## Infographics instead of tables (analysis pages)
+
+Where a table is mostly read rather than worked through, the page now shows an infographic. Under it, a **Full report** button opens the same page in a new tab with the full table (every row and column). The tab, search or period you picked carries over. Infographics are used on these pages:
+
+- **Rep performance:** a scorecard per rep with a sales-vs-target ring, a tasks bar, stock moves, count accuracy and exceptions. Click a card for the rep's detail; **Targets** still works from the card.
+- **Stock ageing:** the items holding the most money (top 8). Bar length shows value and colour shows age (0–30 / 31–60 / 61–90 / 90+ days). The status and the last sale date are shown on each item.
+- **Credit control:** a card per customer (top 6, most owed first) with the amount owed, how much of the credit limit is used, what's overdue, and the WhatsApp reminder button.
+- **Cash forecast:** money coming in and payments going out, shown as columns for when they're due (overdue, today, 1–7, 8–30, 31+ days) plus the biggest payers and payees.
+
+Working lists keep their tables because people search, edit, approve or tick rows there. These include stock, purchase orders, approvals, ledgers, record lists, suppliers, users and loyalty members.
+
+The wrapper is `InfoReport` in `components/FullView.tsx`: it shows the picture on the page and the table in full view (`?full=1`). The pictures are in `components/ReportGraphics.tsx`.
+
+## Menus and dark mode fixes
+
+- The **theme (sun/moon)**, **+ New** and **alerts (bell)** menus close when you click or tap anywhere else, as does the **Create** menu on a document. Before, they stayed open: the header's blur effect kept the invisible "click to close" layer inside the header, and the bell had no such layer at all. All four now use `useClickAway` (`lib/useClickAway.ts`). Esc still closes them too.
+- **Dark mode gradients:** `npm run theme:dark` now also maps gradient colours (`from-` / `via-` / `to-`). Light pastel and white gradient stops become dark tints, while strong colours such as buttons stay as they are. This fixes light boxes in dark mode such as the "This week / This month" cash-flow boxes on the executive dashboard. Every page in the admin, executive, rep and store portals was checked in dark mode.
+- The **Top sellers** chart was removed from the admin dashboard; it's still on Sales trends.

@@ -6,13 +6,16 @@ import { AGE_BUCKETS, stockAgeing } from "@/lib/erp/ageing";
 import { DonutChart } from "@/components/charts";
 import { Badge, Card, NoAccess, PageHeader, StatCard, TabButtons, Table } from "@/components/ui";
 import { SECTION_META, fmtDate, fmtMoney, fmtNum } from "@/lib/utils";
+import { InfoReport, readFullViewState } from "@/components/FullView";
+import { AgeingBars } from "@/components/ReportGraphics";
 
 type Tab = "all" | "dead" | "old" | "slow";
 
 export default function StockAgeingPage() {
   const { data, user } = useStore();
-  const [tab, setTab] = useState<Tab>("dead");
-  const [q, setQ] = useState("");
+  const carried = useMemo(() => readFullViewState<{ tab: Tab; q: string }>(), []);
+  const [tab, setTab] = useState<Tab>(carried.tab ?? "dead");
+  const [q, setQ] = useState(carried.q ?? "");
   const rows = useMemo(
     () => stockAgeing(data).sort((a, b) => b.buckets.a90p - a.buckets.a90p || b.value - a.value),
     [data],
@@ -91,71 +94,85 @@ export default function StockAgeingPage() {
               onChange={(e) => setQ(e.target.value)}
             />
           </div>
-          <div className="mt-4 overflow-x-auto">
-            <Table
-              empty={!list.length}
-              head={
-                <tr>
-                  <th className="th">SKU / Item</th>
-                  <th className="th text-right">On-hand Qty</th>
-                  <th className="th text-right">Value ($)</th>
-                  <th className="th">Ageing</th>
-                  <th className="th">Last Sale Date</th>
-                  <th className="th">Status</th>
-                </tr>
+          <div className="mt-5 overflow-x-auto">
+            <InfoReport
+              state={{ tab, q }}
+              note={
+                list.length
+                  ? `${list.length > 8 ? `Top 8 of ${list.length}` : `All ${list.length}`} items, biggest value first · bar length is value, colour is age`
+                  : undefined
               }
-            >
-              {list.map((r) => (
-                <tr key={r.code}>
-                  <td className="td">
-                    <p className="font-medium text-slate-900">{r.name}</p>
-                    <p className="flex items-center gap-1.5 text-xs text-slate-500">
-                      <span
-                        className="h-1.5 w-1.5 rounded-full"
-                        style={{ background: SECTION_META[r.section]?.color }}
-                      />
-                      {SECTION_META[r.section]?.label} · {r.code}
-                    </p>
-                  </td>
-                  <td className="td text-right tabular-nums">
-                    {fmtNum(r.qty)} {r.uom}
-                  </td>
-                  <td className="td text-right font-medium tabular-nums">{fmtMoney(r.value)}</td>
-                  <td className="td min-w-[150px]">
-                    {/* how the value splits across the age buckets */}
-                    <div
-                      className="flex h-2 overflow-hidden rounded-full bg-slate-900/[0.05]"
-                      title={`Oldest: ${r.oldestDays} days`}
-                    >
-                      {AGE_BUCKETS.map((b) =>
-                        r.buckets[b.key] > 0 ? (
+              visual={<AgeingBars rows={list} />}
+              table={
+                <Table
+                  empty={!list.length}
+                  head={
+                    <tr>
+                      <th className="th">SKU / Item</th>
+                      <th className="th text-right">On-hand Qty</th>
+                      <th className="th text-right">Value ($)</th>
+                      <th className="th">Ageing</th>
+                      <th className="th">Last Sale Date</th>
+                      <th className="th">Status</th>
+                    </tr>
+                  }
+                >
+                  {list.map((r) => (
+                    <tr key={r.code}>
+                      <td className="td">
+                        <p className="font-medium text-slate-900">{r.name}</p>
+                        <p className="flex items-center gap-1.5 text-xs text-slate-500">
                           <span
-                            key={b.key}
-                            style={{ width: `${(r.buckets[b.key] / r.value) * 100}%`, background: b.color }}
+                            className="h-1.5 w-1.5 rounded-full"
+                            style={{ background: SECTION_META[r.section]?.color }}
                           />
-                        ) : null,
-                      )}
-                    </div>
-                    <p className="mt-1 text-xs text-slate-500">oldest {r.oldestDays} days</p>
-                  </td>
-                  <td className="td text-sm">
-                    {r.lastSold ? (
-                      <>
-                        {fmtDate(r.lastSold)}
-                        <span className="block text-xs text-slate-500">{r.daysSinceSale} days ago</span>
-                      </>
-                    ) : (
-                      <span className="text-slate-400">Never</span>
-                    )}
-                  </td>
-                  <td className="td">
-                    <Badge tone={r.status === "Dead" ? "danger" : r.status === "Slow" ? "warn" : "good"}>
-                      {r.status}
-                    </Badge>
-                  </td>
-                </tr>
-              ))}
-            </Table>
+                          {SECTION_META[r.section]?.label} · {r.code}
+                        </p>
+                      </td>
+                      <td className="td text-right tabular-nums">
+                        {fmtNum(r.qty)} {r.uom}
+                      </td>
+                      <td className="td text-right font-medium tabular-nums">{fmtMoney(r.value)}</td>
+                      <td className="td min-w-[150px]">
+                        {/* how the value splits across the age buckets */}
+                        <div
+                          className="flex h-2 overflow-hidden rounded-full bg-slate-900/[0.05]"
+                          title={`Oldest: ${r.oldestDays} days`}
+                        >
+                          {AGE_BUCKETS.map((b) =>
+                            r.buckets[b.key] > 0 ? (
+                              <span
+                                key={b.key}
+                                style={{
+                                  width: `${(r.buckets[b.key] / r.value) * 100}%`,
+                                  background: b.color,
+                                }}
+                              />
+                            ) : null,
+                          )}
+                        </div>
+                        <p className="mt-1 text-xs text-slate-500">oldest {r.oldestDays} days</p>
+                      </td>
+                      <td className="td text-sm">
+                        {r.lastSold ? (
+                          <>
+                            {fmtDate(r.lastSold)}
+                            <span className="block text-xs text-slate-500">{r.daysSinceSale} days ago</span>
+                          </>
+                        ) : (
+                          <span className="text-slate-400">Never</span>
+                        )}
+                      </td>
+                      <td className="td">
+                        <Badge tone={r.status === "Dead" ? "danger" : r.status === "Slow" ? "warn" : "good"}>
+                          {r.status}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </Table>
+              }
+            />
           </div>
         </div>
       </div>

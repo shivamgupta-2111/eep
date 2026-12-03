@@ -8,7 +8,8 @@ import { useStore } from "@/lib/store";
 import { HORIZONS, KIND_LABEL, cashForecast, type FlowKind, type Horizon } from "@/lib/erp/cashflow";
 import { docHref } from "@/lib/erp/doctypes";
 import { AreaChartBox, BarChartBox } from "@/components/charts";
-import { ShortList } from "@/components/FullView";
+import { InfoReport, ShortList, readFullViewState } from "@/components/FullView";
+import { FlowPicture } from "@/components/ReportGraphics";
 import { Badge, Card, NoAccess, PageHeader, StatCard, TabButtons, Table } from "@/components/ui";
 import { fmtDate, fmtMoney } from "@/lib/utils";
 
@@ -18,7 +19,7 @@ const OUT_KINDS: FlowKind[] = ["payable", "po", "restock", "running"];
 export default function CashForecastPage() {
   const { portal } = useParams<{ portal: string }>();
   const { data, user } = useStore();
-  const [h, setH] = useState<Horizon>("week");
+  const [h, setH] = useState<Horizon>(() => readFullViewState<{ h: Horizon }>().h ?? "week");
   const f = useMemo(() => cashForecast(data), [data]);
   if (user!.role !== "admin" && user!.role !== "executive") return <NoAccess />;
 
@@ -216,63 +217,77 @@ export default function CashForecastPage() {
 
       <div className="grid gap-8 xl:grid-cols-2">
         <Card title="Money coming in" subtitle={`Customer invoices due by ${fmtDate(t.to)}, overdue first`}>
-          <Table
-            empty={!inList.length}
-            head={
-              <tr>
-                <th className="th">Customer</th>
-                <th className="th">Invoice No.</th>
-                <th className="th">Due Date</th>
-                <th className="th text-right">Outstanding</th>
-              </tr>
+          <InfoReport
+            state={{ h }}
+            note={`${inList.length} invoices · every line in the full report`}
+            visual={<FlowPicture lines={inList} today={f.today} dir="in" />}
+            table={
+              <Table
+                empty={!inList.length}
+                head={
+                  <tr>
+                    <th className="th">Customer</th>
+                    <th className="th">Invoice No.</th>
+                    <th className="th">Due Date</th>
+                    <th className="th text-right">Outstanding</th>
+                  </tr>
+                }
+              >
+                {inList.map((l, i) => (
+                  <tr key={i}>
+                    <td className="td font-medium text-slate-900">{l.party}</td>
+                    <td className="td">{voucher(l.voucherNo)}</td>
+                    <td className="td">
+                      <div className="flex flex-col items-start gap-1">
+                        <span>{fmtDate(l.due)}</span>
+                        {when(l)}
+                      </div>
+                    </td>
+                    <td className="td text-right tabular-nums">{fmtMoney(l.amount)}</td>
+                  </tr>
+                ))}
+              </Table>
             }
-          >
-            {inList.map((l, i) => (
-              <tr key={i}>
-                <td className="td font-medium text-slate-900">{l.party}</td>
-                <td className="td">{voucher(l.voucherNo)}</td>
-                <td className="td">
-                  <div className="flex flex-col items-start gap-1">
-                    <span>{fmtDate(l.due)}</span>
-                    {when(l)}
-                  </div>
-                </td>
-                <td className="td text-right tabular-nums">{fmtMoney(l.amount)}</td>
-              </tr>
-            ))}
-          </Table>
+          />
         </Card>
         <Card title="Payments going out" subtitle={`Supplier bills and orders due by ${fmtDate(t.to)}`}>
-          <Table
-            empty={!outList.length}
-            head={
-              <tr>
-                <th className="th">Vendor</th>
-                <th className="th">Document No.</th>
-                <th className="th">Due Date</th>
-                <th className="th text-right">Amount</th>
-              </tr>
+          <InfoReport
+            state={{ h }}
+            note={`${outList.length} bills and orders · every line in the full report`}
+            visual={<FlowPicture lines={outList} today={f.today} dir="out" />}
+            table={
+              <Table
+                empty={!outList.length}
+                head={
+                  <tr>
+                    <th className="th">Vendor</th>
+                    <th className="th">Document No.</th>
+                    <th className="th">Due Date</th>
+                    <th className="th text-right">Amount</th>
+                  </tr>
+                }
+              >
+                {outList.map((l, i) => (
+                  <tr key={i}>
+                    <td className="td font-medium text-slate-900">
+                      {l.party}
+                      {l.kind === "po" && (
+                        <span className="ml-2 text-xs text-slate-400">order, not billed yet</span>
+                      )}
+                    </td>
+                    <td className="td">{voucher(l.voucherNo)}</td>
+                    <td className="td">
+                      <div className="flex flex-col items-start gap-1">
+                        <span>{fmtDate(l.due)}</span>
+                        {when(l)}
+                      </div>
+                    </td>
+                    <td className="td text-right tabular-nums">{fmtMoney(l.amount)}</td>
+                  </tr>
+                ))}
+              </Table>
             }
-          >
-            {outList.map((l, i) => (
-              <tr key={i}>
-                <td className="td font-medium text-slate-900">
-                  {l.party}
-                  {l.kind === "po" && (
-                    <span className="ml-2 text-xs text-slate-400">order, not billed yet</span>
-                  )}
-                </td>
-                <td className="td">{voucher(l.voucherNo)}</td>
-                <td className="td">
-                  <div className="flex flex-col items-start gap-1">
-                    <span>{fmtDate(l.due)}</span>
-                    {when(l)}
-                  </div>
-                </td>
-                <td className="td text-right tabular-nums">{fmtMoney(l.amount)}</td>
-              </tr>
-            ))}
-          </Table>
+          />
         </Card>
       </div>
     </div>

@@ -12,6 +12,7 @@ import { FY_LABEL } from "@/lib/erp/seed";
 import { BarChartBox, DonutChart, LineChartBox, topSlices } from "@/components/charts";
 import { Card, StatCard } from "@/components/ui";
 import TargetGauges from "@/components/TargetGauges";
+import { ExecutiveInfographics } from "@/components/DashInfographics";
 import { cashForecast } from "@/lib/erp/cashflow";
 import { fmtMoney } from "@/lib/utils";
 
@@ -103,6 +104,15 @@ export default function ExecutiveDashboard() {
           tone={v.sales.toBill ? "warn" : "good"}
         />
       </div>
+
+      <ExecutiveInfographics
+        pl={v.pl}
+        acc={v.acc}
+        arBuckets={(v.ar.chart!.data! as Record<string, unknown>[]).map((r) => ({
+          label: String(r.bucket),
+          value: Number(r[v.ar.chart!.series[0].key] ?? 0),
+        }))}
+      />
 
       <CashOutlook />
 

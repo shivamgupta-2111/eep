@@ -1,5 +1,6 @@
 "use client";
 
+import { useClickAway } from "@/lib/useClickAway";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -197,6 +198,7 @@ export default function DocFormPage() {
   const [error, setError] = useState("");
   const [flash, setFlash] = useState("");
   const [makeOpen, setMakeOpen] = useState(false);
+  const makeRef = useClickAway(makeOpen, () => setMakeOpen(false));
   // Esc closes the "Create" menu
   useEffect(() => {
     if (!makeOpen) return;
@@ -446,7 +448,7 @@ export default function DocFormPage() {
               </a>
             )}
           {makes.length > 0 && !dirty && (
-            <div className="relative">
+            <div className="relative" ref={makeRef}>
               <button className="btn-ghost" onClick={() => setMakeOpen((v) => !v)}>
                 Create <ChevronDown size={14} />
               </button>

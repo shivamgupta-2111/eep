@@ -6,6 +6,8 @@ import { useStore } from "@/lib/store";
 import { Badge, Card, Field, Modal, PageHeader, Table } from "@/components/ui";
 import { BarChartBox } from "@/components/charts";
 import PerformanceView, { Progress } from "@/components/PerformanceView";
+import { InfoReport } from "@/components/FullView";
+import { RepScorecards } from "@/components/ReportGraphics";
 import { repStats } from "@/lib/perf";
 import { fmtMoney } from "@/lib/utils";
 
@@ -52,53 +54,79 @@ export default function PerformancePage() {
         />
       </Card>
 
-      <Table
-        head={
-          <tr>
-            <th className="th">Sales Representative</th>
-            <th className="th w-56">MTD Sales</th>
-            <th className="th w-48">Weekly Tasks</th>
-            <th className="th text-right">Weekly Movement</th>
-            <th className="th text-right">Count Accuracy</th>
-            <th className="th text-right">Exceptions</th>
-            <th className="th text-right">Rejected</th>
-            <th className="th" />
-          </tr>
+      <InfoReport
+        note={`${stats.length} reps · sales against target, tasks and stock work`}
+        visual={
+          <RepScorecards
+            selected={selected}
+            onSelect={setSelected}
+            onTargets={(r) => setEditing({ id: r.id, sales: r.salesTarget, tasks: r.taskTarget })}
+            reps={stats.map(({ u, st }) => ({
+              id: u.id,
+              name: u.name,
+              active: u.active !== false,
+              salesMonth: st.salesMonth,
+              salesTarget: u.monthlySalesTarget,
+              tasksWeek: st.tasksWeek,
+              taskTarget: u.weeklyTaskTarget,
+              activityWeek: st.activityWeek,
+              accuracy: st.accuracy,
+              flags: st.flags,
+            }))}
+          />
         }
-      >
-        {stats.map(({ u, st }) => (
-          <tr
-            key={u.id}
-            className={`cursor-pointer hover:bg-slate-50 ${selected === u.name ? "bg-slate-50" : ""}`}
-            onClick={() => setSelected(u.name)}
+        table={
+          <Table
+            head={
+              <tr>
+                <th className="th">Sales Representative</th>
+                <th className="th w-56">MTD Sales</th>
+                <th className="th w-48">Weekly Tasks</th>
+                <th className="th text-right">Weekly Movement</th>
+                <th className="th text-right">Count Accuracy</th>
+                <th className="th text-right">Exceptions</th>
+                <th className="th text-right">Rejected</th>
+                <th className="th" />
+              </tr>
+            }
           >
-            <td className="td">
-              <p className="font-medium text-slate-900">{u.name}</p>
-              {!u.active && <Badge tone="muted">disabled</Badge>}
-            </td>
-            <td className="td">
-              <Progress label="" value={st.salesMonth} target={u.monthlySalesTarget} money />
-            </td>
-            <td className="td">
-              <Progress label="" value={st.tasksWeek} target={u.weeklyTaskTarget} />
-            </td>
-            <td className="td text-right tabular-nums">{st.activityWeek}</td>
-            <td className="td text-right tabular-nums">{st.accuracy === null ? "—" : `${st.accuracy}%`}</td>
-            <td className="td text-right">{st.flags ? <Badge tone="danger">{st.flags}</Badge> : "0"}</td>
-            <td className="td text-right tabular-nums">{st.rejectedRequests}</td>
-            <td className="td text-right" onClick={(e) => e.stopPropagation()}>
-              <button
-                className="btn-ghost px-2.5 py-1 text-xs"
-                onClick={() =>
-                  setEditing({ id: u.id, sales: u.monthlySalesTarget, tasks: u.weeklyTaskTarget })
-                }
+            {stats.map(({ u, st }) => (
+              <tr
+                key={u.id}
+                className={`cursor-pointer hover:bg-slate-50 ${selected === u.name ? "bg-slate-50" : ""}`}
+                onClick={() => setSelected(u.name)}
               >
-                <Target size={14} /> Targets
-              </button>
-            </td>
-          </tr>
-        ))}
-      </Table>
+                <td className="td">
+                  <p className="font-medium text-slate-900">{u.name}</p>
+                  {!u.active && <Badge tone="muted">disabled</Badge>}
+                </td>
+                <td className="td">
+                  <Progress label="" value={st.salesMonth} target={u.monthlySalesTarget} money />
+                </td>
+                <td className="td">
+                  <Progress label="" value={st.tasksWeek} target={u.weeklyTaskTarget} />
+                </td>
+                <td className="td text-right tabular-nums">{st.activityWeek}</td>
+                <td className="td text-right tabular-nums">
+                  {st.accuracy === null ? "—" : `${st.accuracy}%`}
+                </td>
+                <td className="td text-right">{st.flags ? <Badge tone="danger">{st.flags}</Badge> : "0"}</td>
+                <td className="td text-right tabular-nums">{st.rejectedRequests}</td>
+                <td className="td text-right" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    className="btn-ghost px-2.5 py-1 text-xs"
+                    onClick={() =>
+                      setEditing({ id: u.id, sales: u.monthlySalesTarget, tasks: u.weeklyTaskTarget })
+                    }
+                  >
+                    <Target size={14} /> Targets
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </Table>
+        }
+      />
 
       {selected && (
         <div>

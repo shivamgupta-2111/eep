@@ -7,6 +7,8 @@ import { useStore } from "@/lib/store";
 import { creditRows, reminderLink, type CreditRow } from "@/lib/erp/credit";
 import { Badge, Card, NoAccess, PageHeader, StatCard, TabButtons, Table } from "@/components/ui";
 import { fmtDate, fmtMoney } from "@/lib/utils";
+import { InfoReport, readFullViewState } from "@/components/FullView";
+import { CreditCards } from "@/components/ReportGraphics";
 
 type Tab = "due" | "over" | "overdue" | "all";
 const TONE = {
@@ -19,7 +21,8 @@ const TONE = {
 
 export default function CreditPage() {
   const { data, user } = useStore();
-  const [tab, setTab] = useState<Tab>("due");
+  const carried = useMemo(() => readFullViewState<{ tab: Tab }>(), []);
+  const [tab, setTab] = useState<Tab>(carried.tab ?? "due");
   const [open, setOpen] = useState<string | null>(null);
   const rows = useMemo(() => creditRows(data).sort((a, b) => b.due - a.due), [data]);
   if (user!.role !== "admin" && user!.role !== "executive") return <NoAccess />;
@@ -92,30 +95,43 @@ export default function CreditPage() {
             onChange={setTab}
           />
           <div className="mt-4">
-            <Table
-              empty={!list.length}
-              head={
-                <tr>
-                  <th className="th">Customer</th>
-                  <th className="th text-right">Due Date</th>
-                  <th className="th">Credit Utilisation</th>
-                  <th className="th text-right">Overdue Amount</th>
-                  <th className="th">Status</th>
-                  <th className="th" />
-                </tr>
+            <InfoReport
+              state={{ tab }}
+              note={
+                list.length
+                  ? `${list.length > 6 ? `6 of ${list.length}` : `All ${list.length}`} customers, most owed first · every bill in the full report`
+                  : undefined
               }
-            >
-              {list.map((r) => (
-                <Rows
-                  key={r.name}
-                  r={r}
-                  base={base}
-                  open={open === r.name}
-                  toggle={() => setOpen(open === r.name ? null : r.name)}
-                  firm={data.settings.firmName}
-                />
-              ))}
-            </Table>
+              visual={
+                <CreditCards rows={list} base={base} firm={data.settings.firmName} reminder={reminderLink} />
+              }
+              table={
+                <Table
+                  empty={!list.length}
+                  head={
+                    <tr>
+                      <th className="th">Customer</th>
+                      <th className="th text-right">Due Date</th>
+                      <th className="th">Credit Utilisation</th>
+                      <th className="th text-right">Overdue Amount</th>
+                      <th className="th">Status</th>
+                      <th className="th" />
+                    </tr>
+                  }
+                >
+                  {list.map((r) => (
+                    <Rows
+                      key={r.name}
+                      r={r}
+                      base={base}
+                      open={open === r.name}
+                      toggle={() => setOpen(open === r.name ? null : r.name)}
+                      firm={data.settings.firmName}
+                    />
+                  ))}
+                </Table>
+              }
+            />
           </div>
         </div>
       </div>

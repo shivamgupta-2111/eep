@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useClickAway } from "@/lib/useClickAway";
 import {
   Briefcase,
   AppWindow,
@@ -505,6 +506,10 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
   }, []);
   const [fly, setFly] = useState<string | null>(null);
   const [bellOpen, setBellOpen] = useState(false);
+  // header menus close when you click anywhere else
+  const newRef = useClickAway(newOpen, () => setNewOpen(false));
+  const displayRef = useClickAway(displayOpen, () => setDisplayOpen(false));
+  const bellRef = useClickAway(bellOpen, () => setBellOpen(false));
   const [flyTop, setFlyTop] = useState(120);
   const [flyAnchor, setFlyAnchor] = useState(120);
   const flyRef = useRef<HTMLDivElement>(null);
@@ -1280,7 +1285,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
           </button>
 
           {quick.length > 0 && (
-            <div className="relative">
+            <div className="relative" ref={newRef}>
               <button
                 onClick={() => setNewOpen((v) => !v)}
                 className="btn-primary h-9 px-3"
@@ -1292,7 +1297,6 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
               </button>
               {newOpen && (
                 <>
-                  <div className="fixed inset-0 z-40" onClick={() => setNewOpen(false)} />
                   <div className="menu-pop absolute right-0 z-50 mt-2 max-h-[70vh] w-72 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
                     {quick.slice(0, 12).map((qa) => (
                       <Link
@@ -1325,7 +1329,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
             </div>
           )}
 
-          <div className="relative">
+          <div className="relative" ref={displayRef}>
             <button
               onClick={() => setDisplayOpen((v) => !v)}
               className="rounded-lg p-2 text-slate-600 transition hover:bg-slate-100"
@@ -1336,7 +1340,6 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
             </button>
             {displayOpen && (
               <>
-                <div className="fixed inset-0 z-40" onClick={() => setDisplayOpen(false)} />
                 <div className="menu-pop absolute right-0 z-50 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
                   <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                     Theme
@@ -1377,7 +1380,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
           </div>
 
           {
-            <div className="relative">
+            <div className="relative" ref={bellRef}>
               <button
                 onClick={() => setBellOpen((v) => !v)}
                 className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100"
@@ -1391,7 +1394,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
                 )}
               </button>
               {bellOpen && (
-                <div className="absolute right-0 mt-2 w-80 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+                <div className="menu-pop absolute right-0 z-50 mt-2 max-h-[70vh] w-80 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
                   <p className="px-2 py-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
                     Alerts
                   </p>
@@ -1400,6 +1403,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
                     <Link
                       key={a.text}
                       href={`${base}/${a.href}`}
+                      onClick={() => setBellOpen(false)}
                       className="flex items-start gap-2 rounded-lg px-2 py-2 text-sm hover:bg-slate-50"
                     >
                       <span

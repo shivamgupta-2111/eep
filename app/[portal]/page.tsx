@@ -27,8 +27,9 @@ import { daySummary } from "@/lib/erp/trends";
 import { DASH_PERIODS, dashData, type DashFilter } from "@/lib/erp/dashboard";
 import { useRouter } from "next/navigation";
 import { waLink } from "@/lib/erp/credit";
-import { ChangeChip, CompareBars } from "@/components/TrendBits";
+import { ChangeChip } from "@/components/TrendBits";
 import TargetGauges from "@/components/TargetGauges";
+import { AdminInfographics } from "@/components/DashInfographics";
 
 function StoreHome() {
   const { data, user } = useStore();
@@ -205,6 +206,8 @@ function Dashboard() {
         </div>
       )}
 
+      {isAdmin && <AdminInfographics dd={dd} periodLabel={periodLabel} />}
+
       {isAdmin ? (
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {[
@@ -356,21 +359,6 @@ function Dashboard() {
         </div>
       )}
 
-      {isAdmin && (
-        <div className="grid gap-8">
-          <Card
-            title="Top sellers"
-            subtitle={`${dates}, against ${fmtDate(dd.prev.from)} – ${fmtDate(dd.prev.to)}`}
-            action={
-              <Link href={`${base}/trends`} className="text-sm font-medium text-violet-700 hover:underline">
-                All trends →
-              </Link>
-            }
-          >
-            <CompareBars rows={dd.top} empty="No item sales in this period." />
-          </Card>
-        </div>
-      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         {!isAdmin && can("grocery") && (

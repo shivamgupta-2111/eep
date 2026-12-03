@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import { Maximize2 } from "lucide-react";
+import { ExternalLink, FileText, Maximize2 } from "lucide-react";
 
 /**
  * Full view: any page opened with ?full=1 shows without the sidebar and top bar,
@@ -93,6 +93,44 @@ export function ShortList<T>({
           </button>
         </div>
       )}
+    </>
+  );
+}
+
+/**
+ * An infographic in place of a table: the page shows the picture, with a "Full report" button under it
+ * that opens the page's full view in a new tab, where the full table is shown instead.
+ */
+export function InfoReport({
+  visual,
+  table,
+  state,
+  note,
+  label = "Full report",
+}: {
+  visual: React.ReactNode;
+  table: React.ReactNode;
+  /** filters / tabs to carry into the new tab */
+  state?: Record<string, unknown>;
+  /** e.g. "Top 8 of 24 items by value" */
+  note?: React.ReactNode;
+  label?: string;
+}) {
+  if (useFullView()) return <>{table}</>;
+  return (
+    <>
+      {visual}
+      <div className="table-foot no-print">
+        <span>{note}</span>
+        <button
+          type="button"
+          className="table-foot-btn"
+          onClick={() => openFullView(state)}
+          title="Open the full table in a new tab"
+        >
+          <FileText size={14} /> {label} <ExternalLink size={12} className="opacity-60" />
+        </button>
+      </div>
     </>
   );
 }
