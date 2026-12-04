@@ -300,7 +300,7 @@ export function CreditCards({
 
             <div className="mt-3 flex items-end justify-between gap-2">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Owes us</p>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Receivable</p>
                 <p className="text-2xl font-bold tabular-nums tracking-tight text-slate-900">
                   {fmtMoney(r.due)}
                 </p>

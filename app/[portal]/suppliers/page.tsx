@@ -43,7 +43,7 @@ export default function Suppliers() {
     <div className="space-y-6">
       <PageHeader
         title="Suppliers"
-        subtitle="Contacts, delivery performance, price history and money owed."
+        subtitle="Contacts, delivery performance, price history and accounts payable."
         actions={
           <button
             className="btn-primary"
@@ -68,7 +68,7 @@ export default function Suppliers() {
       />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Suppliers" value={data.suppliers.length} />
-        <StatCard label="Total owed" value={fmtMoney(totalOwed)} tone={totalOwed ? "warn" : "good"} />
+        <StatCard label="Total payable" value={fmtMoney(totalOwed)} tone={totalOwed ? "warn" : "good"} />
         <StatCard
           label="Avg on-time delivery"
           value={
@@ -81,14 +81,14 @@ export default function Suppliers() {
       </div>
 
       {owedChart.length > 0 && (
-        <Card title="Money owed by supplier" subtitle="Unpaid purchase bills">
+        <Card title="Accounts payable by supplier" subtitle="Unpaid purchase bills">
           <BarChartBox
             data={owedChart}
             xKey="name"
             horizontal
             money
             height={Math.max(160, owedChart.length * 36)}
-            series={[{ key: "owed", label: "Owed", color: "#eb6834" }]}
+            series={[{ key: "owed", label: "Payable", color: "#eb6834" }]}
           />
         </Card>
       )}

@@ -658,7 +658,7 @@ html.dark {
   color-scheme: dark;
 }
 .dark body {
-  background-color: #08111f;
+  background-color: #2a2f40;
   color: #e2e8f0;
   background-image:
     radial-gradient(1100px 500px at 100% -10%, rgba(37, 99, 235, 0.16), transparent 60%),
@@ -669,10 +669,10 @@ html.dark {
     radial-gradient(900px 520px at 85% -5%, rgba(79, 70, 229, 0.28), transparent 60%),
     radial-gradient(800px 480px at 5% 15%, rgba(14, 165, 233, 0.18), transparent 60%),
     radial-gradient(900px 560px at 70% 105%, rgba(8, 145, 178, 0.18), transparent 60%),
-    linear-gradient(135deg, #070f1d 0%, #0a1430 50%, #071a24 100%);
+    linear-gradient(135deg, #2a2f40 0%, #2f2e48 50%, #2a3242 100%);
 }
 .dark .panel {
-  background: #111d31;
+  background: #3a3f57;
   box-shadow:
     0 0 0 1px rgba(148, 163, 184, 0.12),
     0 20px 40px -12px rgba(0, 0, 0, 0.6);
@@ -685,7 +685,7 @@ html.dark {
   background-color: rgba(226, 232, 240, 0.09);
 }
 .dark .input:focus {
-  background-color: #0c1626;
+  background-color: #31364a;
   border-color: #3b82f6;
   --tw-ring-color: rgba(59, 130, 246, 0.25);
 }
@@ -706,7 +706,7 @@ html.dark {
   color: #cbd5e1;
 }
 .dark .grid-head th {
-  background: rgba(12, 22, 38, 0.94);
+  background: rgba(49, 54, 74, 0.94);
 }
 .dark .grid-head {
   box-shadow: inset 0 -1px 0 rgba(148, 163, 184, 0.18);
@@ -728,14 +728,14 @@ html.dark {
   fill: #e2e8f0;
 }
 .dark .gauge-hub {
-  stroke: #0c1626;
+  stroke: #31364a;
 }
 .dark .skel {
-  background: linear-gradient(90deg, #121e33 0%, #1a2944 40%, #121e33 80%);
+  background: linear-gradient(90deg, #363b51 0%, #42475f 40%, #363b51 80%);
   background-size: 300% 100%;
 }
 .dark select option {
-  background: #101c30;
+  background: #363b51;
   color: #e2e8f0;
 }
 .dark .recharts-default-legend {
@@ -748,7 +748,7 @@ html.dark {
 }
 /* the sidebar's pop-out menus sit inside the always-dark sidebar, so they get their dark look here */
 .dark .flyout-panel {
-  background: #111d31;
+  background: #3a3f57;
   border-color: rgba(148, 163, 184, 0.16);
   color: #e2e8f0;
 }
@@ -864,7 +864,7 @@ html.dark {
 
 .dark .grid-head th,
 .dark .pin-first thead th {
-  background: linear-gradient(180deg, #1a1633 0%, #17132e 100%);
+  background: linear-gradient(180deg, #3e3c5e 0%, #3a3858 100%);
   color: #b9a7e8;
 }
 .dark .grid-head {
@@ -888,12 +888,12 @@ html.dark {
   color: #c4b5fd;
 }
 .dark .table-foot-btn {
-  background: #17132e;
+  background: #3a3858;
   color: #c4b5fd;
   box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.35);
 }
 .dark .full-view {
-  background: #0b1424;
+  background: #2c3143;
 }
 
 /* ---------- soft theme: the sidebar in light mode (dark mode keeps the plum sidebar) ---------- */
@@ -1002,7 +1002,7 @@ html:not(.dark) .soft-side .soft-logo {
   transform: translateY(-50%) scale(1.08);
 }
 .dark .strip-arrow {
-  background: #1a1633;
+  background: #3e3c5e;
   color: #c4b5fd;
   box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.3);
 }
@@ -1047,7 +1047,7 @@ button:focus-visible,
   outline-offset: 2px;
 }
 .dark .info-card {
-  background: linear-gradient(160deg, var(--ic-soft) 0%, rgba(17, 29, 49, 0.78) 60%);
+  background: linear-gradient(160deg, var(--ic-soft) 0%, rgba(54, 59, 81, 0.78) 60%);
   box-shadow:
     inset 0 0 0 1px rgba(148, 163, 184, 0.12),
     0 14px 30px -16px rgba(0, 0, 0, 0.6);
@@ -1059,7 +1059,7 @@ button:focus-visible,
   background: rgba(148, 163, 184, 0.16);
 }
 .dark .info-step {
-  background: #111d31;
+  background: #3a3f57;
   color: #cbd5e1;
 }
 .dark .info-step-hot {
@@ -1068,6 +1068,80 @@ button:focus-visible,
 }
 .dark .info-dot {
   box-shadow:
-    0 0 0 2px #111d31,
+    0 0 0 2px #3a3f57,
     0 0 0 5px var(--ic-soft);
+}
+
+/* ---------- dark theme, "dusk": softer on the eyes ----------
+   A dim slate-indigo base instead of near-black, lifted panels, off-white text,
+   gentler glows and a calmer sidebar. */
+.dark body {
+  color: #dfe2ec;
+  background-image:
+    radial-gradient(1100px 500px at 100% -10%, rgba(139, 120, 240, 0.12), transparent 60%),
+    radial-gradient(900px 420px at -10% 110%, rgba(45, 212, 191, 0.07), transparent 60%);
+}
+.dark .dash-bg {
+  background:
+    radial-gradient(900px 520px at 85% -5%, rgba(139, 120, 240, 0.16), transparent 60%),
+    radial-gradient(800px 480px at 5% 15%, rgba(96, 165, 250, 0.08), transparent 60%),
+    radial-gradient(900px 560px at 70% 105%, rgba(45, 212, 191, 0.08), transparent 60%),
+    linear-gradient(135deg, #2a2f40 0%, #2f2e48 50%, #2a3242 100%);
+}
+.dark .soft-side {
+  background: linear-gradient(180deg, #34354f 0%, #2e3047 100%) !important;
+  box-shadow: inset -1px 0 0 rgba(180, 186, 214, 0.1);
+}
+.dark .soft-side .text-slate-500 {
+  color: #9ea5c0;
+}
+.dark .panel,
+.dark .flyout-panel {
+  box-shadow:
+    0 0 0 1px rgba(180, 186, 214, 0.14),
+    0 18px 36px -14px rgba(10, 12, 24, 0.55);
+}
+.dark .info-card {
+  box-shadow:
+    inset 0 0 0 1px rgba(180, 186, 214, 0.13),
+    0 12px 28px -16px rgba(10, 12, 24, 0.5);
+}
+.dark .input {
+  background-color: rgba(223, 226, 236, 0.07);
+  color: #dfe2ec;
+}
+.dark .input:focus {
+  background-color: #31364a;
+  border-color: #8b7cf0;
+  --tw-ring-color: rgba(139, 124, 240, 0.28);
+}
+.dark .th {
+  color: #9aa1bb;
+}
+.dark .td {
+  color: #d3d7e4;
+}
+.dark .grid-head th,
+.dark .pin-first thead th {
+  background: linear-gradient(180deg, #403e60 0%, #3c3a5b 100%);
+  color: #cbc0f2;
+}
+.dark .flat-table tbody tr:nth-child(even),
+.dark .pin-first tbody tr:nth-child(even) {
+  background-color: rgba(203, 192, 242, 0.035);
+}
+.dark .flat-table tbody tr:hover,
+.dark .pin-first tbody tr:hover,
+.dark .rtable tbody tr:hover {
+  background-color: rgba(203, 192, 242, 0.07);
+}
+.dark .table-foot {
+  background: linear-gradient(90deg, rgba(244, 154, 193, 0.09), rgba(180, 165, 250, 0.09), rgba(127, 220, 207, 0.09));
+  color: #cbc0f2;
+}
+.dark .chart .recharts-cartesian-grid line {
+  stroke: rgba(180, 186, 214, 0.14);
+}
+.dark .chart {
+  color: #9ea5c0;
 }

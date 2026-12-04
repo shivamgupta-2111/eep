@@ -148,7 +148,7 @@ export const WORKSPACES: Workspace[] = [
   {
     key: "money",
     label: "Money",
-    blurb: "Payments, who owes what, banking, GST and the financial statements",
+    blurb: "Payments, receivables and payables, banking, tax and the financial statements",
     color: "#1e40af",
     shortcuts: [
       { label: "Record a payment", href: "app/payment-entry/new", primary: true },
@@ -172,7 +172,7 @@ export const WORKSPACES: Workspace[] = [
             doc("bank-account"),
             doc("bank-transaction"),
           ]),
-          hub("GST & budgets", [
+          hub("Tax & budgets", [
             rep("gst-summary"),
             rep("budget-variance"),
             doc("budget"),

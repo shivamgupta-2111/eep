@@ -382,7 +382,7 @@ const SALES_INVOICE: DocType = {
   module: "Selling",
   prefix: "SINV",
   submittable: true,
-  description: "Bill a customer. Posts sales, GST and the amount due to the ledger.",
+  description: "Bill a customer. Posts sales, tax and the amount receivable to the ledger.",
   title: (r) => r.customer || "New invoice",
   rateSource: "selling",
   fields: [
@@ -406,7 +406,7 @@ const SALES_INVOICE: DocType = {
     postingDate: today_(),
     dueDate: isoAdd(today_(), 30),
     priceList: "Standard Selling",
-    taxTemplate: "Output GST 5%",
+    taxTemplate: "Sales Tax 5%",
     updateStock: false,
     ...owner(u),
   }),
@@ -548,7 +548,7 @@ const DELIVERY_NOTE: DocType = {
   defaults: (d, u) => ({
     postingDate: today_(),
     priceList: "Standard Selling",
-    taxTemplate: "Output GST 5%",
+    taxTemplate: "Sales Tax 5%",
     ...owner(u),
   }),
   compute: computeTrade,
@@ -659,7 +659,7 @@ const QUOTATION: DocType = {
     postingDate: today_(),
     validTill: isoAdd(today_(), 15),
     priceList: "Standard Selling",
-    taxTemplate: "Output GST 5%",
+    taxTemplate: "Sales Tax 5%",
     terms: "Prices valid for 15 days. Delivery within 3 working days of order.",
     ...owner(u),
   }),
@@ -1605,7 +1605,7 @@ const SUPPLIER_QUOTATION: DocType = {
   defaults: (d, u) => ({
     postingDate: today_(),
     validTill: isoAdd(today_(), 20),
-    taxTemplate: "Input GST 5%",
+    taxTemplate: "Purchase Tax 5%",
     ...owner(u),
   }),
   compute: computeTrade,
@@ -1641,7 +1641,7 @@ const PURCHASE_RECEIPT: DocType = {
   module: "Buying",
   prefix: "PR",
   submittable: true,
-  description: "Goods received from a supplier. Adds stock and books the amount owed.",
+  description: "Goods received from a supplier. Adds stock and records the amount payable.",
   title: (r) => r.supplier || "New receipt",
   rateSource: "buying",
   fields: [
@@ -1659,7 +1659,7 @@ const PURCHASE_RECEIPT: DocType = {
     { key: "purchaseOrder", label: "PO Number" },
     { key: "grandTotal", label: "Grand Total", money: true },
   ],
-  defaults: (d, u) => ({ postingDate: today_(), taxTemplate: "Input GST 5%", ...owner(u) }),
+  defaults: (d, u) => ({ postingDate: today_(), taxTemplate: "Purchase Tax 5%", ...owner(u) }),
   compute: computeTrade,
   validate: (d, r) => (!r.supplier ? "Pick a supplier" : needRows(r)),
   onSubmit: (d, r) => {
@@ -2069,11 +2069,11 @@ const ITEM_GROUP: DocType = {
     f("name", "Group name", "text", { required: true }),
     f("parent", "Parent group", "link", { link: "item-group" }),
     f("isGroup", "Has sub-groups", "check"),
-    f("taxRate", "Default GST %", "number"),
+    f("taxRate", "Default Tax %", "number"),
   ],
   list: [
     { key: "parent", label: "Parent Group" },
-    { key: "taxRate", label: "GST Rate %" },
+    { key: "taxRate", label: "Tax Rate %" },
   ],
   defaults: () => ({ parent: "All Item Groups", isGroup: false }),
   view: ["admin", "rep"],
@@ -2136,7 +2136,7 @@ const CUSTOMER: DocType = {
       options: ["Individual", "Retail", "Dealer", "Commercial"],
     }),
     f("territory", "Territory", "select", { options: ["Local", "North", "South", "East", "West", "Export"] }),
-    f("gstin", "GST/HST No.", "text"),
+    f("gstin", "Tax Registration No.", "text"),
     f("phone", "Phone", "text"),
     f("email", "Email", "text"),
     f("creditLimit", "Credit limit", "currency"),
@@ -2203,7 +2203,7 @@ const TAX_TEMPLATE: DocType = {
   plural: "Tax Templates",
   module: "Accounting",
   submittable: false,
-  description: "GST rates and the accounts they post to.",
+  description: "Tax rates and the accounts they post to.",
   title: (r) => r.name,
   fields: [
     f("name", "Template name", "text", { required: true }),
@@ -2385,7 +2385,7 @@ const BANK_TRANSACTION: DocType = {
 
 export const POS_MODES = ["Cash", "Debit", "Card"] as const;
 
-/** GST % for an item: its own group, else the parent group */
+/** tax % for an item: its own group, else the parent group */
 export function gstOf(d: ErpData, code: string): number {
   const it = item(d, code);
   let g = it ? getRec(d, "item-group", it.itemGroup) : undefined;
@@ -2399,7 +2399,7 @@ export function gstOf(d: ErpData, code: string): number {
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
 const isCash = (p: Row) => p.mode === "Cash" || p.account === "cash";
 
-/* shelf prices include GST/HST, so the tax is worked out of them */
+/* shelf prices include tax, so the tax is worked out of them */
 function computePOS(d: ErpData, r: Rec) {
   r.rows ??= [];
   r.payments ??= [];
@@ -2526,7 +2526,7 @@ const POS_INVOICE: DocType = {
   prefix: "POS",
   submittable: true,
   description:
-    "A counter bill from the point of sale. Prices include GST/HST; paid by cash, debit, card or Maple Points.",
+    "A counter bill from the point of sale. Prices include tax; paid by cash, debit, card or Maple Points.",
   title: (r) => (r.isReturn ? `Return · ${r.customer || ""}` : r.customer || "Counter sale"),
   rateSource: "selling",
   fields: [
@@ -2554,7 +2554,7 @@ const POS_INVOICE: DocType = {
         f("rate", "Shelf price", "currency", { width: 100 }),
         f("discountPct", "Disc %", "number", { width: 80 }),
         f("amount", "Amount", "readonly", { width: 110 }),
-        f("gstRate", "GST %", "readonly", { width: 70 }),
+        f("gstRate", "Tax %", "readonly", { width: 70 }),
         f("warehouse", "Warehouse", "link", { link: "warehouse", width: 180 }),
         f("serialNos", "Serial nos", "text", { width: 180 }),
       ],
@@ -3678,7 +3678,7 @@ export function receiptFromPO(d: ErpData, poId: string, u: User): Rec | null {
     supplier: sup?.name ?? "",
     purchaseOrder: po.id,
     rows,
-    taxTemplate: po.section === "bright-idea" ? "Input HST 13%" : "Input GST 5%",
+    taxTemplate: po.section === "bright-idea" ? "Purchase Tax 13%" : "Purchase Tax 5%",
   });
 }
 

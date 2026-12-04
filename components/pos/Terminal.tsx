@@ -461,7 +461,7 @@ export default function Terminal({
             </p>
           )}
           <div className="flex justify-between text-xs text-slate-500">
-            <dt>GST included</dt>
+            <dt>Tax included</dt>
             <dd className="tabular-nums">{rs(totals.totalTaxes)}</dd>
           </div>
           {!!totals.roundingAdjustment && (

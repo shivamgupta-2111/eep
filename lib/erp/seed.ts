@@ -1,7 +1,7 @@
 import type { ErpData } from "../types";
 import type { Account, AccountType, ErpCore, Rec, RootType } from "./types";
 import { addDays, isoDate, today, usdR } from "../utils";
-import { taxName, taxSplit } from "./tax";
+import { taxSplit } from "./tax";
 import { CC, WH, allGL, normParty, recordSLE, round2 } from "./ledger";
 
 type A = [
@@ -25,8 +25,8 @@ const ACCOUNTS: A[] = [
   ["stock-assets", "Stock Assets", "1140", "current-assets", true, "Asset"],
   ["stock", "Stock In Hand", "1141", "stock-assets", false, "Asset", "Stock"],
   ["tax-assets", "Tax Assets", "1150", "current-assets", true, "Asset"],
-  ["in-cgst", "Input Tax Credit GST (federal)", "1151", "tax-assets", false, "Asset", "Tax"],
-  ["in-sgst", "Input Tax Credit HST (provincial)", "1152", "tax-assets", false, "Asset", "Tax"],
+  ["in-cgst", "Input Tax Credit (federal)", "1151", "tax-assets", false, "Asset", "Tax"],
+  ["in-sgst", "Input Tax Credit (provincial)", "1152", "tax-assets", false, "Asset", "Tax"],
   ["fixed-assets", "Fixed Assets", "1200", "assets", true, "Asset"],
   ["equipment", "Warehouse Equipment", "1210", "fixed-assets", false, "Asset", "Fixed Asset"],
   ["vehicles", "Vehicles", "1220", "fixed-assets", false, "Asset", "Fixed Asset"],
@@ -36,8 +36,8 @@ const ACCOUNTS: A[] = [
   ["current-liabilities", "Current Liabilities", "2100", "liabilities", true, "Liability"],
   ["creditors", "Creditors", "2110", "current-liabilities", false, "Liability", "Payable"],
   ["duties-taxes", "Duties and Taxes", "2120", "current-liabilities", true, "Liability"],
-  ["out-cgst", "GST Payable (federal)", "2121", "duties-taxes", false, "Liability", "Tax"],
-  ["out-sgst", "HST Payable (provincial)", "2122", "duties-taxes", false, "Liability", "Tax"],
+  ["out-cgst", "Tax Payable (federal)", "2121", "duties-taxes", false, "Liability", "Tax"],
+  ["out-sgst", "Tax Payable (provincial)", "2122", "duties-taxes", false, "Liability", "Tax"],
   ["salary-payable", "Salary Payable", "2130", "current-liabilities", false, "Liability", "Payable"],
   ["loans", "Loans (Liabilities)", "2200", "liabilities", true, "Liability"],
   ["loan", "RBC Term Loan", "2210", "loans", false, "Liability", "Loan"],
@@ -173,16 +173,15 @@ export function buildCore(d: ErpData, rnd: () => number): ErpCore {
 
   /* tax templates */
   for (const rate of [5, 13]) {
-    const tax = taxName(rate);
     R("tax-template").push({
       id: id(),
-      name: `Output ${tax} ${rate}%`,
+      name: `Sales Tax ${rate}%`,
       templateType: "Sales",
       rows: taxSplit(rate).map((t) => ({ account: t.out, description: t.label, rate: t.rate })),
     });
     R("tax-template").push({
       id: id(),
-      name: `Input ${tax} ${rate}%`,
+      name: `Purchase Tax ${rate}%`,
       templateType: "Purchase",
       rows: taxSplit(rate).map((t) => ({ account: t.in, description: t.label, rate: t.rate })),
     });
@@ -321,16 +320,16 @@ export function buildCore(d: ErpData, rnd: () => number): ErpCore {
   const custs: [string, string, string][] = [
     ["Walk-in Customer", "Individual", "Local"],
     ["Counter Sales", "Individual", "Local"],
-    ["Annapurna Foods", "Commercial", "North"],
-    ["Global Agri Exports", "Commercial", "West"],
-    ["City Mart Chain", "Retail", "Local"],
-    ["Hotel Supplies Co", "Commercial", "South"],
-    ["Al Noor Trading", "Commercial", "Export"],
-    ["Raj Electricals", "Dealer", "North"],
-    ["Prakash Lighting", "Dealer", "East"],
-    ["HomeStore", "Retail", "West"],
-    ["City Electric", "Dealer", "Local"],
-    ["Green Valley Restaurants", "Commercial", "Local"],
+    ["Annapurna Foods Inc.", "Commercial", "North"],
+    ["Global Agri Exports Ltd.", "Commercial", "West"],
+    ["CityMart Retail Group Inc.", "Retail", "Local"],
+    ["Harbourview Hospitality Supply Co.", "Commercial", "South"],
+    ["Al Noor International Trading Ltd.", "Commercial", "Export"],
+    ["Ridgeway Electrical Contractors Ltd.", "Dealer", "North"],
+    ["Prestige Lighting Design Inc.", "Dealer", "East"],
+    ["HomeStore Canada Inc.", "Retail", "West"],
+    ["City Electric Supply Ltd.", "Dealer", "Local"],
+    ["Green Valley Restaurant Group Inc.", "Commercial", "Local"],
   ];
   for (const [name, group, territory] of custs)
     R("customer").push({

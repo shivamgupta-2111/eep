@@ -38,8 +38,8 @@ export default function Workspace() {
         <>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <StatCard label="Cash and bank" value={fmtMoney(k.cash)} />
-            <StatCard label="Receivable" value={fmtMoney(k.receivable)} hint="Customers owe you" />
-            <StatCard label="Payable" value={fmtMoney(k.payable)} hint="You owe suppliers" tone="warn" />
+            <StatCard label="Receivable" value={fmtMoney(k.receivable)} hint="Accounts receivable" />
+            <StatCard label="Payable" value={fmtMoney(k.payable)} hint="Accounts payable" tone="warn" />
             <StatCard
               label="Net profit this year"
               value={fmtMoney(k.netProfit)}

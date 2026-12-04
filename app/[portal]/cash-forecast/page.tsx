@@ -67,21 +67,21 @@ export default function CashForecastPage() {
           hint={`Bank and tills, ${fmtDate(f.today)}`}
         />
         <StatCard
-          label={`Coming in · ${label}`}
+          label={`Cash inflows · ${label}`}
           value={fmtMoney(t.cashIn)}
           tone="good"
           icon={<ArrowDownLeft size={16} />}
           hint={range}
         />
         <StatCard
-          label={`Going out · ${label}`}
+          label={`Cash outflows · ${label}`}
           value={fmtMoney(t.cashOut)}
           tone="warn"
           icon={<ArrowUpRight size={16} />}
           hint={range}
         />
         <StatCard
-          label="Expected cash at the end"
+          label="Projected closing balance"
           value={fmtMoney(closing)}
           tone={closing < 0 ? "danger" : t.net >= 0 ? "good" : "default"}
           icon={<Scale size={16} />}
@@ -109,7 +109,7 @@ export default function CashForecastPage() {
             )}
             {f.overdueIn > 0 && (
               <p className="mt-1 text-slate-600">
-                {fmtMoney(f.overdueIn)} from customers is already overdue and counted as coming in this week.
+                {fmtMoney(f.overdueIn)} in overdue receivables is included in this week's expected inflows.
                 {f.overdueOut > 0 && ` ${fmtMoney(f.overdueOut)} of supplier bills is overdue too.`}
               </p>
             )}
@@ -122,14 +122,14 @@ export default function CashForecastPage() {
           <div className="space-y-5">
             {[
               {
-                title: "Coming in",
+                title: "Cash inflows",
                 kinds: IN_KINDS,
                 total: t.cashIn,
                 tone: "text-teal-700",
                 bar: "from-teal-300 to-teal-500",
               },
               {
-                title: "Going out",
+                title: "Cash outflows",
                 kinds: OUT_KINDS,
                 total: t.cashOut,
                 tone: "text-rose-700",
@@ -199,8 +199,8 @@ export default function CashForecastPage() {
             money
             height={260}
             series={[
-              { key: "cashIn", label: "Coming in", color: "#14b8a6" },
-              { key: "cashOut", label: "Going out", color: "#f472b6" },
+              { key: "cashIn", label: "Cash inflows", color: "#14b8a6" },
+              { key: "cashOut", label: "Cash outflows", color: "#f472b6" },
             ]}
           />
         </Card>
@@ -210,13 +210,13 @@ export default function CashForecastPage() {
             xKey="week"
             money
             height={260}
-            series={[{ key: "balance", label: "Cash at the end of the week", color: "#8b5cf6" }]}
+            series={[{ key: "balance", label: "Closing balance (week)", color: "#8b5cf6" }]}
           />
         </Card>
       </div>
 
       <div className="grid gap-8 xl:grid-cols-2">
-        <Card title="Money coming in" subtitle={`Customer invoices due by ${fmtDate(t.to)}, overdue first`}>
+        <Card title="Expected receipts" subtitle={`Customer invoices due by ${fmtDate(t.to)}, overdue first`}>
           <InfoReport
             state={{ h }}
             note={`${inList.length} invoices · every line in the full report`}
@@ -250,7 +250,7 @@ export default function CashForecastPage() {
             }
           />
         </Card>
-        <Card title="Payments going out" subtitle={`Supplier bills and orders due by ${fmtDate(t.to)}`}>
+        <Card title="Scheduled payments" subtitle={`Supplier bills and orders due by ${fmtDate(t.to)}`}>
           <InfoReport
             state={{ h }}
             note={`${outList.length} bills and orders · every line in the full report`}

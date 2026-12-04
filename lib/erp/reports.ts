@@ -425,7 +425,7 @@ const trialBalanceParty: ReportDef = {
       rows,
       summary: [
         {
-          label: f.partyType === "Supplier" ? "We owe (net)" : "Owed to us (net)",
+          label: f.partyType === "Supplier" ? "Net payable" : "Net receivable",
           value: fm(f.partyType === "Supplier" ? t.cc - t.cd : t.cd - t.cc),
         },
         { label: "Parties", value: String(rows.length - 1) },
@@ -520,7 +520,7 @@ const balanceSheet: ReportDef = {
   label: "Balance Sheet",
   module: "Accounting",
   roles: ["admin", "executive"],
-  description: "What the business owns and owes on a date, compared with the start of the year.",
+  description: "Assets, liabilities and equity on a date, compared with the start of the year.",
   filters: ["asOf"],
   run: (d, f) => {
     const now = bsRows(d, f.asOf, "all");
@@ -970,7 +970,7 @@ const accountsReceivable: ReportDef = {
   label: "Accounts Receivable",
   module: "Accounting",
   roles: ["admin", "executive"],
-  description: "Who owes you money, and how old each invoice is.",
+  description: "Outstanding customer invoices, with ageing by days overdue.",
   filters: ["asOf", "party", "groupBy"],
   groupByOptions: ["Invoice", "Party"],
   run: (d, f) => ageing(d, "Customer", f),
@@ -981,7 +981,7 @@ const accountsPayable: ReportDef = {
   label: "Accounts Payable",
   module: "Accounting",
   roles: ["admin", "executive"],
-  description: "What you owe suppliers, and how long it has been due.",
+  description: "Outstanding supplier bills, with ageing by days overdue.",
   filters: ["asOf", "party", "groupBy"],
   groupByOptions: ["Invoice", "Party"],
   run: (d, f) => ageing(d, "Supplier", f),
@@ -989,11 +989,11 @@ const accountsPayable: ReportDef = {
 
 const gstSummary: ReportDef = {
   key: "gst-summary",
-  label: "GST/HST Summary",
+  label: "Tax Summary",
   module: "Accounting",
   roles: ["admin", "executive"],
   description:
-    "Output tax collected on sales, input tax paid on purchases, and the net GST/HST to remit to the CRA each month.",
+    "Output tax collected on sales, input tax paid on purchases, and the net tax to remit each month.",
   filters: ["from", "to"],
   run: (d, f) => {
     const ps = periods(f.from, f.to, "Monthly");
@@ -1027,10 +1027,10 @@ const gstSummary: ReportDef = {
     return {
       columns: [
         { key: "period", label: "Month" },
-        { key: "outCgst", label: "Output GST (federal)", type: "money" },
-        { key: "outSgst", label: "Output HST (provincial)", type: "money" },
-        { key: "inCgst", label: "ITC GST (federal)", type: "money" },
-        { key: "inSgst", label: "ITC HST (provincial)", type: "money" },
+        { key: "outCgst", label: "Output Tax (federal)", type: "money" },
+        { key: "outSgst", label: "Output Tax (provincial)", type: "money" },
+        { key: "inCgst", label: "Input Tax Credit (federal)", type: "money" },
+        { key: "inSgst", label: "Input Tax Credit (provincial)", type: "money" },
         { key: "net", label: "Net payable", type: "money" },
       ],
       rows: [...rows, { period: "Total", _bold: true, ...t }],
@@ -1048,12 +1048,12 @@ const gstSummary: ReportDef = {
         { label: "Output tax", value: fm(t.outCgst + t.outSgst) },
         { label: "Input tax credit", value: fm(t.inCgst + t.inSgst) },
         {
-          label: t.net >= 0 ? "Net GST/HST payable" : "Net GST/HST refund",
+          label: t.net >= 0 ? "Net tax payable" : "Net tax refund",
           value: fm(Math.abs(t.net)),
           tone: t.net > 0 ? "warn" : "good",
         },
       ],
-      note: "Older sales recorded before GST invoicing was added carry no tax lines. GST is the federal 5 %; HST adds the provincial 8 % (13 % in all).",
+      note: "Older sales recorded before tax invoicing was added carry no tax lines. The federal rate is 5 %; the provincial part adds 8 % (13 % in all).",
     };
   },
 };
@@ -1683,7 +1683,7 @@ function register(d: ErpData, f: Record<string, string>, kind: "sales" | "purcha
       { label: "Documents", value: String(rows.length) },
       { label: "Net", value: fm(t.net) },
       { label: "Tax", value: fm(t.tax) },
-      { label: "Still outstanding", value: fm(t.outstanding), tone: t.outstanding > 0 ? "warn" : "good" },
+      { label: "Outstanding balance", value: fm(t.outstanding), tone: t.outstanding > 0 ? "warn" : "good" },
     ],
   };
 }
@@ -1693,7 +1693,7 @@ const salesRegister: ReportDef = {
   label: "Sales Register",
   module: "Selling",
   roles: ["admin", "executive"],
-  description: "Every sales invoice with net, tax, total and what's still unpaid.",
+  description: "Every sales invoice with net amount, tax, total and outstanding balance.",
   filters: ["from", "to", "party"],
   run: (d, f) => register(d, f, "sales"),
 };
@@ -1703,7 +1703,7 @@ const purchaseRegister: ReportDef = {
   label: "Purchase Register",
   module: "Buying",
   roles: ["admin", "executive"],
-  description: "Every purchase receipt / bill with net, tax, total and what's still unpaid.",
+  description: "Every purchase receipt / bill with net amount, tax, total and outstanding balance.",
   filters: ["from", "to", "party"],
   run: (d, f) => register(d, f, "purchase"),
 };
@@ -1892,7 +1892,7 @@ const posRegister: ReportDef = {
           { key: "returns", label: "Returns", type: "number" as const },
           { key: "qty", label: "Items", type: "number" as const },
           money("net", "Taxable"),
-          money("tax", "GST"),
+          money("tax", "Tax"),
           money("total", "Takings"),
           money("avg", "Avg bill"),
           money("cash", "Cash"),
@@ -1955,7 +1955,7 @@ const posRegister: ReportDef = {
           { key: "qty", label: "Sold", type: "number" },
           { key: "returned", label: "Returned", type: "number" },
           money("net", "Taxable"),
-          money("tax", "GST"),
+          money("tax", "Tax"),
           money("total", "Takings"),
         ],
         rows: [
@@ -2000,7 +2000,7 @@ const posRegister: ReportDef = {
         { key: "cashier", label: "Cashier" },
         { key: "customer", label: "Customer", width: 180 },
         money("net", "Taxable"),
-        money("tax", "GST"),
+        money("tax", "Tax"),
         money("total", "Total"),
         money("cash", "Cash"),
         money("debit", "Debit"),

@@ -11,9 +11,8 @@ import { recs } from "@/lib/erp/ledger";
 import LinkInput from "@/components/erp/LinkInput";
 import { AreaChartBox, BarChartBox, LineChartBox } from "@/components/charts";
 import { Card, NoAccess, PageHeader } from "@/components/ui";
-import { FullViewButton, openFullView, readFullViewState, useFullView } from "@/components/FullView";
+import { FullViewButton, FullReportButton, readFullViewState, useFullView } from "@/components/FullView";
 import { heading } from "@/lib/headings";
-import { Maximize2 } from "lucide-react";
 import { downloadCsv, fmtDate } from "@/lib/utils";
 
 const MONEY = (n: number) => {
@@ -359,9 +358,7 @@ export default function ReportPage() {
             Showing {r.rows.length <= 8 ? r.rows.length : 7} of {r.rows.length.toLocaleString("en-CA")} rows
             {r.columns.length > 7 && <> · {r.columns.length - 6} more columns</>}
           </span>
-          <button type="button" className="table-foot-btn" onClick={() => openFullView(f)}>
-            <Maximize2 size={14} /> Open full view
-          </button>
+          <FullReportButton state={f} label="Open full view" icon="expand" />
         </div>
       )}
       {full && r.rows.length > limit && (

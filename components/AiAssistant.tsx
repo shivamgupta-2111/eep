@@ -204,7 +204,7 @@ QUESTIONS.push(
   },
   {
     id: "owes",
-    q: "Who owes us the most?",
+    q: "Which customers have the largest balances?",
     keywords: ["owe", "receivable", "outstanding", "unpaid", "debtor", "due from"],
     roles: ["admin", "executive"],
     answer: (d, base) => {
@@ -216,11 +216,11 @@ QUESTIONS.push(
       const total = rows.reduce((s, r) => s + Number(r.outstanding), 0);
       if (!rows.length)
         return {
-          text: "No customer owes us anything right now.",
+          text: "There are no outstanding customer balances.",
           links: [{ label: "Open Accounts Receivable", href: `${base}/report/accounts-receivable` }],
         };
       return {
-        text: `Customers owe ${fmtMoney(total)} in total across ${rows.length} customer${rows.length === 1 ? "" : "s"}. The top ${Math.min(3, rows.length)}:`,
+        text: `Accounts receivable total ${fmtMoney(total)} across ${rows.length} customer${rows.length === 1 ? "" : "s"}. The ${Math.min(3, rows.length)} largest balances:`,
         facts: rows
           .slice(0, 3)
           .map((r) => ({ label: String(r.party), value: fmtMoney(Number(r.outstanding)) })),
@@ -412,16 +412,18 @@ export default function AiAssistant({ base }: { base: string }) {
   return (
     <div className="no-print">
       {!open && (
+        // a small round button, so it never hides what's under it; the label slides out on hover
         <button
           onClick={() => setOpen(true)}
-          className="fixed bottom-5 right-5 z-40 flex h-12 items-center gap-2 rounded-full bg-gradient-to-br from-rose-400 via-violet-500 to-teal-400 px-4 text-sm font-semibold text-white shadow-lg transition hover:scale-105"
+          className="group fixed bottom-20 right-4 z-40 flex h-11 items-center rounded-full bg-gradient-to-br from-rose-400 via-violet-500 to-teal-400 pl-3 pr-3 text-sm font-semibold text-white opacity-90 shadow-lg transition-all hover:opacity-100 hover:shadow-xl lg:bottom-5 lg:right-5"
           aria-label="Ask AI"
           title="Ask AI (Ctrl+J)"
         >
-          <Sparkles size={18} /> Ask AI
-          <kbd className="ml-1 hidden rounded bg-white/25 px-1.5 py-0.5 text-[10px] font-medium sm:inline">
-            Ctrl J
-          </kbd>
+          <Sparkles size={18} className="shrink-0" />
+          <span className="max-w-0 overflow-hidden whitespace-nowrap transition-all duration-200 group-hover:ml-2 group-hover:max-w-[120px] group-focus-visible:ml-2 group-focus-visible:max-w-[120px]">
+            Ask AI
+            <kbd className="ml-2 rounded bg-white/25 px-1.5 py-0.5 text-[10px] font-medium">Ctrl J</kbd>
+          </span>
         </button>
       )}
 

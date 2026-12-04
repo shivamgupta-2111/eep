@@ -47,29 +47,29 @@ export function seedDocs(d: ErpData, rnd: () => number) {
 
   /* selling */
   const q1 = make("quotation", {
-    customer: "Green Valley Restaurants",
+    customer: "Green Valley Restaurant Group Inc.",
     postingDate: day(12),
     validTill: day(-3),
     rows: [row("Basmati Rice", 40), row("Canola Oil", 60), row("Chicken Breast", 50)],
   });
   make("quotation", {
-    customer: "City Mart Chain",
+    customer: "CityMart Retail Group Inc.",
     postingDate: day(5),
     validTill: day(-10),
     rows: [row("Marie Biscuits", 120), row("Orange Pekoe Tea", 30), row("Sugar", 100)],
   });
   const q3 = make("quotation", {
-    customer: "Prakash Lighting",
+    customer: "Prestige Lighting Design Inc.",
     postingDate: day(20),
     validTill: day(5),
-    taxTemplate: "Output HST 13%",
+    taxTemplate: "Sales Tax 13%",
     rows: [row("LED Bulb", 100), row("Emergency Lamp", 20)],
   });
   const q4 = make("quotation", {
-    customer: "HomeStore",
+    customer: "HomeStore Canada Inc.",
     postingDate: day(34),
     validTill: day(19),
-    taxTemplate: "Output HST 13%",
+    taxTemplate: "Sales Tax 13%",
     rows: [row("Table Lamp", 15)],
   });
   if (q4) q4.status = "Lost";
@@ -77,7 +77,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
   const invoices: (Rec | null)[] = [];
   invoices.push(
     make("sales-invoice", {
-      customer: "Hotel Supplies Co",
+      customer: "Harbourview Hospitality Supply Co.",
       postingDate: day(52),
       dueDate: day(22),
       updateStock: true,
@@ -86,17 +86,17 @@ export function seedDocs(d: ErpData, rnd: () => number) {
   );
   invoices.push(
     make("sales-invoice", {
-      customer: "Raj Electricals",
+      customer: "Ridgeway Electrical Contractors Ltd.",
       postingDate: day(44),
       dueDate: day(14),
       updateStock: true,
-      taxTemplate: "Output HST 13%",
+      taxTemplate: "Sales Tax 13%",
       rows: [row("Ceiling Fan", 6), row("Extension Board", 20)],
     }),
   );
   invoices.push(
     make("sales-invoice", {
-      customer: "Annapurna Foods",
+      customer: "Annapurna Foods Inc.",
       postingDate: day(38),
       dueDate: day(8),
       updateStock: true,
@@ -106,18 +106,18 @@ export function seedDocs(d: ErpData, rnd: () => number) {
   );
   invoices.push(
     make("sales-invoice", {
-      customer: "City Mart Chain",
+      customer: "CityMart Retail Group Inc.",
       postingDate: day(26),
       dueDate: day(-4),
       updateStock: true,
       priceList: "Wholesale",
-      taxTemplate: "Output HST 13%",
+      taxTemplate: "Sales Tax 13%",
       rows: [row("Potato Chips", 80), row("Instant Ramen", 40), row("Tomato Ketchup", 24)],
     }),
   );
   invoices.push(
     make("sales-invoice", {
-      customer: "Green Valley Restaurants",
+      customer: "Green Valley Restaurant Group Inc.",
       postingDate: day(15),
       dueDate: day(-15),
       updateStock: true,
@@ -126,11 +126,11 @@ export function seedDocs(d: ErpData, rnd: () => number) {
   );
   invoices.push(
     make("sales-invoice", {
-      customer: "Prakash Lighting",
+      customer: "Prestige Lighting Design Inc.",
       postingDate: day(9),
       dueDate: day(-21),
       updateStock: true,
-      taxTemplate: "Output HST 13%",
+      taxTemplate: "Sales Tax 13%",
       rows: [row("LED Bulb", 60), row("Emergency Lamp", 8)],
     }),
   );
@@ -138,7 +138,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
 
   // delivery notes: one billed, one waiting, one draft with a pick list and packing slip
   const dn1 = make("delivery-note", {
-    customer: "Global Agri Exports",
+    customer: "Global Agri Exports Ltd.",
     postingDate: day(18),
     taxTemplate: "Zero Rated",
     vehicleNo: "ON BTRK 223",
@@ -151,7 +151,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
     invoices.push(make("sales-invoice", { ...map, postingDate: day(17), dueDate: day(-13) }));
   }
   make("delivery-note", {
-    customer: "Al Noor Trading",
+    customer: "Al Noor International Trading Ltd.",
     postingDate: day(4),
     taxTemplate: "Zero Rated",
     vehicleNo: "ON CXLM 901",
@@ -161,7 +161,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
   const dn3 = make(
     "delivery-note",
     {
-      customer: "Green Valley Restaurants",
+      customer: "Green Valley Restaurant Group Inc.",
       postingDate: day(0),
       fromQuotation: q1?.name,
       rows: [row("Basmati Rice", 40), row("Canola Oil", 60), row("Chicken Breast", 50)],
@@ -204,7 +204,7 @@ export function seedDocs(d: ErpData, rnd: () => number) {
   pay(invoices[6], 1, 9);
 
   // clear two older unpaid supplier bills
-  for (const sup of ["Northern Grains Ltd", "Prairie Agro Co-op"]) {
+  for (const sup of ["Northern Grain Corporation", "Prairie Agricultural Co-operative Ltd."]) {
     const open = openInvoices(d, "Supplier", sup)
       .filter((o) => o.voucherNo.startsWith("LEG-"))
       .slice(0, 1);
@@ -261,9 +261,9 @@ export function seedDocs(d: ErpData, rnd: () => number) {
   if (mr1) makePurchaseOrders(d, mr1, admin);
 
   for (const [sup, f] of [
-    ["Metro Wholesale", 1.0],
-    ["Sharma Traders", 0.96],
-    ["Gupta & Sons", 1.04],
+    ["Metropolitan Wholesale Distributors Inc.", 1.0],
+    ["Summit Food Distributors Ltd.", 0.96],
+    ["Granite Peak Foods Ltd.", 1.04],
   ] as const) {
     make("supplier-quotation", {
       supplier: sup,
@@ -286,17 +286,17 @@ export function seedDocs(d: ErpData, rnd: () => number) {
     make("purchase-receipt", pr);
   }
   const prRaw = make("purchase-receipt", {
-    supplier: "Northern Grains Ltd",
+    supplier: "Northern Grain Corporation",
     postingDate: day(11),
     supplierInvoiceNo: "BG/26/1184",
-    taxTemplate: "Input GST 5%",
+    taxTemplate: "Purchase Tax 5%",
     rows: [row("Wheat", 2000, { rate: usd(25) }), row("Paddy Rice", 1500, { rate: usd(33) })],
   });
   make("purchase-receipt", {
-    supplier: "Lumen India",
+    supplier: "Lumen Lighting Solutions Inc.",
     postingDate: day(7),
     supplierInvoiceNo: "LI-4471",
-    taxTemplate: "Input HST 13%",
+    taxTemplate: "Purchase Tax 13%",
     rows: [row("LED Bulb", 200), row("Ceiling Fan", 10)],
   });
   if (prRaw)

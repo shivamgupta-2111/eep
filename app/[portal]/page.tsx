@@ -28,6 +28,7 @@ import { DASH_PERIODS, dashData, type DashFilter } from "@/lib/erp/dashboard";
 import { useRouter } from "next/navigation";
 import { waLink } from "@/lib/erp/credit";
 import { ChangeChip } from "@/components/TrendBits";
+import AdminCashTrends from "@/components/AdminCashTrends";
 import TargetGauges from "@/components/TargetGauges";
 import { AdminInfographics } from "@/components/DashInfographics";
 
@@ -278,6 +279,8 @@ function Dashboard() {
 
       {!isAdmin && <RepToday />}
 
+      {isAdmin && <AdminCashTrends base={base} />}
+
       {isAdmin && <TargetGauges settingsHref={`${base}/settings`} />}
 
       {isAdmin && (
@@ -358,7 +361,6 @@ function Dashboard() {
           </Card>
         </div>
       )}
-
 
       <div className="grid gap-6 lg:grid-cols-2">
         {!isAdmin && can("grocery") && (

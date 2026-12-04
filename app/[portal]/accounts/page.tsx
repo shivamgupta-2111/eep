@@ -74,7 +74,7 @@ export default function Accounts() {
           tone="warn"
         />
         <StatCard
-          label="To pay"
+          label="Payables due"
           value={fmtMoney(sum(payable))}
           hint={`${payable.length} bills`}
           tone="warn"

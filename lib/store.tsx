@@ -7,8 +7,10 @@ import { ensureLoyalty } from "./erp/loyalty";
 import { seedSchemes } from "./erp/schemes";
 import { keepDemoFresh } from "./erp/demoTopUp";
 import { performAction, pushActivity, submitInDraft } from "./actions";
+import { PARTNER_NAMES_KEY, renamePartners } from "./partnerNames";
+import { TAX_NAMES_KEY, renameTaxes } from "./taxNames";
 
-const DATA_KEY = "erp-data-v8"; // v8: GST/HST, debit instead of UPI (v7: dollars, Canadian stores)
+const DATA_KEY = "erp-data-v8"; // v8: sales tax, debit instead of UPI (v7: dollars, Canadian stores)
 // each browser tab keeps its own login (sessionStorage), so admin, rep and executive
 // can be open side by side. The last login per role is remembered for new tabs.
 const SESSION_KEY = "erp-session-v1";
@@ -56,7 +58,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(DATA_KEY);
+      let raw = localStorage.getItem(DATA_KEY);
+      // suppliers and customers now have formal company names: rename them once in saved data
+      if (raw && !localStorage.getItem(PARTNER_NAMES_KEY)) {
+        raw = renamePartners(raw);
+        localStorage.setItem(DATA_KEY, raw); // saved straight away, so a second load sees the new names
+      }
+      localStorage.setItem(PARTNER_NAMES_KEY, "1");
+      // tax templates and accounts now say "tax" (no GST / HST): rename them once in saved data
+      if (raw && !localStorage.getItem(TAX_NAMES_KEY)) {
+        raw = renameTaxes(raw);
+        localStorage.setItem(DATA_KEY, raw);
+      }
+      localStorage.setItem(TAX_NAMES_KEY, "1");
       if (raw) {
         const d: ErpData = JSON.parse(raw);
         // the executive was renamed; fix data saved before that
@@ -165,7 +179,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const remembered = useMemo(() => {
-    const ids = [...new Set((["admin", "rep", "store", "executive"] as Role[]).map((r) => last[r]).filter(Boolean))];
+    const ids = [
+      ...new Set((["admin", "rep", "store", "executive"] as Role[]).map((r) => last[r]).filter(Boolean)),
+    ];
     return ids.map((id) => data.users.find((u) => u.id === id && u.active)).filter((u): u is User => !!u);
   }, [last, data.users]);
 

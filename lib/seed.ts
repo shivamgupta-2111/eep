@@ -78,11 +78,11 @@ export function buildSeed(): ErpData {
   ];
 
   const suppliers = [
-    "Metro Wholesale",
-    "Sharma Traders",
-    "FreshLink Distributors",
-    "Gupta & Sons",
-    "Omni Agencies",
+    "Metropolitan Wholesale Distributors Inc.",
+    "Summit Food Distributors Ltd.",
+    "FreshLink Distribution Inc.",
+    "Granite Peak Foods Ltd.",
+    "Omni Consumer Brands Inc.",
   ];
   const grocery: GroceryItem[] = groceryDefs.map(([name, category, unit, cost, sell], i) => {
     const perishable = ["Dairy", "Bakery", "Beverages", "Meat", "Seafood"].includes(category);
@@ -178,11 +178,11 @@ export function buildSeed(): ErpData {
     "Inverter Bulb 12 W, 4 h Backup",
   ];
   const brightSuppliers = [
-    "Lumen India",
-    "BrightCo Pvt Ltd",
-    "Philtronics",
-    "Voltline Supplies",
-    "Shine Electricals",
+    "Lumen Lighting Solutions Inc.",
+    "BrightCo Electrical Supply Ltd.",
+    "Philtronics Canada Inc.",
+    "Voltline Electrical Supplies Ltd.",
+    "Shine Lighting Corporation",
   ];
   const bright: BrightProduct[] = brightDefs.map((name, i) => {
     const minQuantity = int(20, 50);
@@ -223,11 +223,11 @@ export function buildSeed(): ErpData {
     "Imported – Australia",
   ];
   const rawSuppliers = [
-    "Prairie Agro Co-op",
-    "Northern Grains Ltd",
-    "GreenField Farms",
-    "Coastal Fisheries",
-    "Prime Meats",
+    "Prairie Agricultural Co-operative Ltd.",
+    "Northern Grain Corporation",
+    "Greenfield Farms Ltd.",
+    "Coastal Seafoods Inc.",
+    "Prime Quality Meats Inc.",
   ];
   const imports: RawImport[] = [];
   for (let i = 0; i < 46; i++) {
@@ -268,11 +268,11 @@ export function buildSeed(): ErpData {
       quantity: category === "Meat" ? int(40, 200) : int(300, 2000),
       destination: pick(dests),
       buyer: pick([
-        "Annapurna Foods",
-        "Global Agri Exports",
-        "City Mart Chain",
-        "Hotel Supplies Co",
-        "Al Noor Trading",
+        "Annapurna Foods Inc.",
+        "Global Agri Exports Ltd.",
+        "CityMart Retail Group Inc.",
+        "Harbourview Hospitality Supply Co.",
+        "Al Noor International Trading Ltd.",
       ]),
       carrier: pick(["Purolator Freight", "Day & Ross", "Manitoulin Transport", "Maersk"]),
       vehicleNo: `ON ${String.fromCharCode(65 + (int(10, 50) % 26))}${String.fromCharCode(65 + int(0, 25))}${String.fromCharCode(65 + int(0, 25))}K ${String(int(1000, 9999)).slice(0, 3)}`,
@@ -343,7 +343,7 @@ export function buildSeed(): ErpData {
         type: "selling",
         section: "bright-idea",
         description: "Bright Idea dealer sales",
-        party: pick(["Raj Electricals", "Prakash Lighting", "HomeStore", "City Electric"]),
+        party: pick(["Ridgeway Electrical Contractors Ltd.", "Prestige Lighting Design Inc.", "HomeStore Canada Inc.", "City Electric Supply Ltd."]),
         amount: usd(int(30000, 120000)),
         paid: r() > 0.2,
         archived: false,
@@ -502,7 +502,7 @@ export function buildSeed(): ErpData {
     ["Count spices aisle", "count"],
     ["Restock biscuits & snacks shelf", "restock"],
     ["Check LED bulb cartons for damage", "other"],
-    ["Unload Metro Wholesale delivery", "receive"],
+    ["Unload Metropolitan Wholesale Distributors Inc. delivery", "receive"],
     ["Prepare onion shipment paperwork", "ship"],
     ["Rotate bread stock (oldest to front)", "restock"],
     ["Count Bright Idea – North region", "count"],
@@ -576,7 +576,7 @@ export function buildSeed(): ErpData {
       "Evening",
       "normal",
       "bright-idea",
-      "Lumen India said the LED tube order will come on Friday, not Thursday.",
+      "Lumen Lighting Solutions Inc. said the LED tube order will come on Friday, not Thursday.",
       ["Admin", "Anita Singh"],
     ),
     hn(
@@ -668,7 +668,7 @@ export function buildSeed(): ErpData {
         category: "Vegetable" as const,
         quantity: 800,
         destination: "Seattle, USA",
-        buyer: "Al Noor Trading",
+        buyer: "Al Noor International Trading Ltd.",
         carrier: "Day & Ross",
         vehicleNo: "ON BRKT 447",
         exportDate: isoDate(addDays(t0, 1)),
@@ -681,7 +681,7 @@ export function buildSeed(): ErpData {
         requestedBy: "Ravi Kumar",
         section: "raw-material" as const,
         kind: "Export" as const,
-        summary: `SHP-24190: Onion 800 kg → Al Noor Trading, Seattle, USA`,
+        summary: `SHP-24190: Onion 800 kg → Al Noor International Trading Ltd., Seattle, USA`,
         value: 800 * 0.45,
         action: { type: "raw-export" as const, shipment },
         status: "pending" as const,

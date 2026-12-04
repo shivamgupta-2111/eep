@@ -133,7 +133,7 @@ export default function StoreSales() {
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Net sales" value={fmtMoney(total)} hint={`incl. ${fmtMoney(gst)} GST`} />
+        <StatCard label="Net sales" value={fmtMoney(total)} hint={`incl. ${fmtMoney(gst)} tax`} />
         <StatCard
           label="Bills"
           value={sales.length}
@@ -146,7 +146,7 @@ export default function StoreSales() {
         <StatCard
           label="Gross profit"
           value={fmtMoney(profit)}
-          hint="Sales without GST, minus cost"
+          hint="Net sales excluding tax, less cost of goods"
           tone="good"
         />
       </div>

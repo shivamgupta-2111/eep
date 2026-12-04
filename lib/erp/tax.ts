@@ -1,20 +1,18 @@
 import { round2 } from "./ledger";
 
 /**
- * Canadian sales tax. 5 % is GST only (federal). Anything higher is HST:
- * the federal 5 % plus the provincial part (8 % in Ontario, so 13 % in all).
- * The ledger keeps the two parts in separate accounts.
+ * Sales tax. Up to 5 % is the federal part only; anything higher adds a provincial part
+ * (8 % in Ontario, so 13 % in all). The ledger keeps the two parts in separate accounts.
+ * Everything on screen just says "tax".
  */
 export const FEDERAL_RATE = 5;
-
-export const taxName = (rate: number) => (rate > FEDERAL_RATE ? "HST" : "GST");
 
 export function taxSplit(rate: number) {
   const fed = Math.min(rate, FEDERAL_RATE);
   const prov = round2(rate - fed);
-  const parts = [{ out: "out-cgst", in: "in-cgst", label: `GST ${fed}% (federal)`, rate: fed }];
+  const parts = [{ out: "out-cgst", in: "in-cgst", label: `Tax ${fed}% (federal)`, rate: fed }];
   if (prov > 0)
-    parts.push({ out: "out-sgst", in: "in-sgst", label: `HST ${prov}% (provincial)`, rate: prov });
+    parts.push({ out: "out-sgst", in: "in-sgst", label: `Tax ${prov}% (provincial)`, rate: prov });
   return parts.filter((p) => p.rate > 0);
 }
 

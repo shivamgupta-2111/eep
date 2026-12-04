@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Maximize2, MoreHorizontal, X } from "lucide-react";
-import { openFullView, useFullView } from "./FullView";
+import { MoreHorizontal, X } from "lucide-react";
+import { FullReportButton, useFullView } from "./FullView";
 import ScrollStrip from "./ScrollStrip";
 import { CountUpText } from "./CountUp";
 import { Children, isValidElement, useEffect, useRef, useState } from "react";
@@ -352,9 +352,7 @@ export function Table({
               </>
             )}
           </span>
-          <button type="button" className="table-foot-btn" onClick={() => openFullView(fullState)}>
-            <Maximize2 size={14} /> Open full view
-          </button>
+          <FullReportButton state={fullState} label="Open full view" icon="expand" />
         </div>
       )}
     </div>

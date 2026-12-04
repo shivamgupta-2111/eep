@@ -3,11 +3,10 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
-import { openFullView, readFullViewState, useFullView } from "@/components/FullView";
+import { FullReportButton, readFullViewState, useFullView } from "@/components/FullView";
 import {
   AlertTriangle,
   CheckCircle2,
-  Maximize2,
   PackageCheck,
   PackageX,
   Search,
@@ -191,7 +190,7 @@ function Reorder() {
           value={count("Short for stores")}
           tone={count("Short for stores") ? "danger" : "default"}
           icon={<AlertTriangle size={18} />}
-          hint="Stores asked for more than we have"
+          hint="Store requests exceed available stock"
         />
         <StatCard
           label="Running low"
@@ -364,13 +363,7 @@ function Reorder() {
         {!full && shown.length > 7 && (
           <div className="table-foot no-print mx-3">
             <span>Showing 7 of {shown.length} items · ticked items further down are still included</span>
-            <button
-              type="button"
-              className="table-foot-btn"
-              onClick={() => openFullView({ tab, section, q, picks })}
-            >
-              <Maximize2 size={14} /> Open full report
-            </button>
+            <FullReportButton state={{ tab, section, q, picks }} label="Open full report" icon="expand" />
           </div>
         )}
         <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">

@@ -69,6 +69,8 @@ import { creditRows } from "@/lib/erp/credit";
 import { celebrations } from "@/lib/erp/loyalty";
 import CommandPalette, { rememberVisit, type Jump } from "@/components/CommandPalette";
 import AiAssistant from "@/components/AiAssistant";
+import BrandIcon from "@/components/BrandIcon";
+import TabTitle from "@/components/TabTitle";
 
 const SECTION_ICON: Record<Section, React.ElementType> = {
   grocery: ShoppingBasket,
@@ -671,6 +673,8 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
                 title: "Executive",
                 items: [
                   { label: "Executive overview", href: `${base}/executive`, icon: Briefcase },
+                  { label: "Cash flow forecast", href: `${base}/cash-forecast`, icon: Wallet },
+                  { label: "Sales trends", href: `${base}/trends`, icon: TrendingUp },
                   ...EXECUTIVE_LINKS.map((g, i) => ({
                     label: g.title,
                     href: `${base}/${g.links[0].href}`,
@@ -683,9 +687,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
               {
                 title: "Operations",
                 items: [
-                  { label: "Sales trends", href: `${base}/trends`, icon: TrendingUp },
                   { label: "Credit control", href: `${base}/credit`, icon: CreditCard, badge: overLimit },
-                  { label: "Cash forecast", href: `${base}/cash-forecast`, icon: Wallet },
                   { label: "Stock ageing", href: `${base}/stock-ageing`, icon: Hourglass },
                   { label: "Stores & dispatch", href: `${base}/stores`, icon: Truck, badge: openTransfers },
                   { label: "Buy stock", href: `${base}/reorder`, icon: ShoppingCart, badge: mustBuy },
@@ -961,7 +963,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
         className={`flex items-center gap-2.5 py-4 ${mini ? "justify-center px-2" : "pl-5 pr-10 lg:pr-5"}`}
       >
         <span className="soft-logo grid h-9 w-9 shrink-0 place-items-center rounded-xl text-white">
-          <BarChart3 size={18} />
+          <BrandIcon size={18} />
         </span>
         {!mini && (
           <div className="min-w-0">
@@ -1158,14 +1160,15 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
   if (fullView)
     return (
       <FullViewContext.Provider value={true}>
+        <TabTitle full firm={data.settings.firmName} />
         <div className="full-view min-h-screen">
           <header className="no-print sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur lg:px-8">
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-rose-400 via-violet-500 to-teal-400 text-white shadow">
-              <BarChart3 size={16} />
+              <BrandIcon size={16} />
             </span>
             <p className="truncate text-sm font-semibold text-slate-900">{data.settings.firmName}</p>
             <span className="rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-medium text-violet-700 ring-1 ring-violet-200">
-              Full view
+              Full report
             </span>
             <div className="ml-auto flex items-center gap-2">
               <button className="btn-ghost" onClick={() => window.print()}>
@@ -1207,6 +1210,7 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
         base={base}
       />
       <AiAssistant base={base} />
+      <TabTitle full={false} firm={data.settings.firmName} />
       {mini && tip && (
         <div
           className="pointer-events-none fixed left-[84px] z-50 hidden -translate-y-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-lg lg:block"
@@ -1419,7 +1423,8 @@ export default function Shell({ portal, children }: { portal: Role; children: Re
             </div>
           }
         </header>
-        <main className={`mx-auto max-w-7xl p-4 lg:p-8 ${hasBottom ? "pb-24 lg:pb-8" : ""}`}>
+        {/* bottom space so the last buttons on a page can scroll clear of the round Ask AI button */}
+        <main className={`mx-auto max-w-7xl p-4 lg:p-8 ${hasBottom ? "pb-32 lg:pb-24" : "pb-24 lg:pb-24"}`}>
           {hubHere && (
             // related screens one click apart, instead of going back to the menu
             <ScrollStrip

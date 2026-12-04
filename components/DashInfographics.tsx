@@ -246,18 +246,18 @@ export function ExecutiveInfographics({
         href={`${base}/cash-forecast`}
         insight={
           cover === null
-            ? "We owe suppliers nothing right now."
+            ? "No accounts payable outstanding."
             : cover >= 1
-              ? "Cash on hand covers everything we owe suppliers."
-              : "Cash on hand is less than we owe suppliers. Check the forecast."
+              ? "Cash on hand covers all accounts payable."
+              : "Cash on hand is below accounts payable. Review the cash flow forecast."
         }
       >
         <VsBars
           format={moneyShort}
           rows={[
             { label: "Cash and bank", value: acc.cash, color: "#4ea8e6" },
-            { label: "We owe suppliers", value: acc.payable, color: "#f08f52" },
-            { label: "Customers owe us", value: acc.receivable, color: "#8b7cf0" },
+            { label: "Accounts payable", value: acc.payable, color: "#f08f52" },
+            { label: "Accounts receivable", value: acc.receivable, color: "#8b7cf0" },
           ]}
         />
       </InfoCard>
@@ -265,7 +265,7 @@ export function ExecutiveInfographics({
       <InfoCard
         tone="pink"
         icon={arTotal ? <Hourglass /> : <Wallet />}
-        eyebrow="Owed to us, by age"
+        eyebrow="Receivables ageing"
         value={moneyShort(arTotal)}
         href={`${base}/report/accounts-receivable`}
         insight={

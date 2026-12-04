@@ -4,11 +4,14 @@ import { readFullViewState } from "@/components/FullView";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
+import { useClickAway } from "@/lib/useClickAway";
 import { Toast } from "@/components/StockAction";
 import { ensureItemForGrocery, logStockChange, snapshot } from "@/lib/erp/sync";
 import {
   ArrowRightLeft,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Download,
   PackagePlus,
   Pencil,
@@ -64,7 +67,7 @@ export default function GroceryPage() {
   const filters = [
     { id: "inventory", label: "All items", count: data.grocery.length },
     { id: "shelf", label: "On the shelf" },
-    { id: "expiry", label: "Expiring", count: expiredCount },
+    { id: "expiry", label: "Expiring", count: expiredCount, alert: true },
     { id: "to-order", label: "To order", count: data.grocery.filter(isLow).length },
     { id: "backlog", label: "Backlog", count: data.backlog.filter((b) => b.status !== "done").length },
     ...(isAdmin
@@ -73,6 +76,7 @@ export default function GroceryPage() {
             id: "suspicious",
             label: "Suspicious activity",
             count: data.activity.filter((a) => a.suspicious && !a.reviewed).length,
+            alert: true,
           },
         ]
       : []),
@@ -97,42 +101,77 @@ export default function GroceryPage() {
     <div>
       <PageHeader title="Grocery" subtitle={SECTION_META.grocery.blurb} accent={COLOR} />
       <TabLinks tabs={tabs} active={inInventory ? `${base}/inventory` : `${base}/${tab}`} />
-      {inInventory && (
-        <div
-          className="no-print mb-6 flex flex-wrap items-center gap-2"
-          role="tablist"
-          aria-label="Inventory filter"
+      {inInventory && <ViewPicker filters={filters} active={tab} base={base} />}
+      {views[tab] ?? <NoAccess />}
+    </div>
+  );
+}
+
+type ViewFilter = { id: string; label: string; count?: number; alert?: boolean };
+
+/** one "View" dropdown instead of a row of filter chips; a dot flags views that need attention */
+function ViewPicker({ filters, active, base }: { filters: ViewFilter[]; active: string; base: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useClickAway(open, () => setOpen(false));
+  const cur = filters.find((f) => f.id === active) ?? filters[0];
+  const attention = filters.some((f) => f.alert && f.id !== active && (f.count ?? 0) > 0);
+  return (
+    <div ref={ref} className="no-print relative mb-6 inline-flex items-center gap-2">
+      <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">View</span>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className="relative flex items-center gap-2 rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-slate-800 shadow-sm ring-1 ring-slate-200 transition hover:ring-violet-300"
+      >
+        {cur.label}
+        {!!cur.count && (
+          <span className="rounded-full bg-violet-50 px-1.5 text-xs text-violet-700">{cur.count}</span>
+        )}
+        <ChevronDown size={15} className={`text-slate-400 transition ${open ? "rotate-180" : ""}`} />
+        {attention && (
+          <span
+            className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white"
+            title="Something needs attention"
+          />
+        )}
+      </button>
+      {open && (
+        <ul
+          role="listbox"
+          aria-label="Inventory view"
+          className="absolute left-12 top-full z-30 mt-1.5 w-60 overflow-hidden rounded-xl bg-white py-1 shadow-xl ring-1 ring-slate-200"
         >
-          <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-400">Show</span>
           {filters.map((f) => {
-            const on = f.id === tab;
+            const on = f.id === active;
             return (
-              <Link
-                key={f.id}
-                role="tab"
-                aria-selected={on}
-                href={`${base}/${f.id}`}
-                scroll={false}
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition ${
-                  on
-                    ? "bg-violet-500 text-white shadow-sm shadow-violet-300/50"
-                    : "bg-violet-50 text-violet-700 hover:bg-violet-100"
-                }`}
-              >
-                {f.label}
-                {!!f.count && (
-                  <span
-                    className={`rounded-full px-1.5 text-xs ${on ? "bg-white/25 text-white" : "bg-white text-violet-600"}`}
-                  >
-                    {f.count}
-                  </span>
-                )}
-              </Link>
+              <li key={f.id} role="option" aria-selected={on}>
+                <Link
+                  href={`${base}/${f.id}`}
+                  scroll={false}
+                  onClick={() => setOpen(false)}
+                  className={`flex items-center gap-2 px-3 py-2 text-sm transition hover:bg-violet-50 ${
+                    on ? "font-semibold text-violet-700" : "text-slate-700"
+                  }`}
+                >
+                  <span className="w-4 shrink-0">{on && <Check size={15} />}</span>
+                  <span className="flex-1">{f.label}</span>
+                  {!!f.count && (
+                    <span
+                      className={`rounded-full px-1.5 text-xs ${
+                        f.alert ? "bg-rose-50 text-rose-600" : "bg-slate-100 text-slate-500"
+                      }`}
+                    >
+                      {f.count}
+                    </span>
+                  )}
+                </Link>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
-      {views[tab] ?? <NoAccess />}
     </div>
   );
 }

@@ -100,7 +100,7 @@ export default function Receipt({ d, bill }: { d: ErpData; bill: Rec }) {
         </>
       )}
       <div className="my-2 border-t border-dashed border-slate-400" />
-      <p className="text-center text-[11px] text-slate-600">Prices include GST. Thank you, visit again!</p>
+      <p className="text-center text-[11px] text-slate-600">Prices include tax. Thank you for your business.</p>
     </div>
   );
 }

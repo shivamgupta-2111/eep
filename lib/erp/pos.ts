@@ -68,7 +68,7 @@ export function openShift(
   return saveRec(d, dt, r) ?? submitRec(d, dt, r.id, u);
 }
 
-/** items a counter can sell, with price, GST and what's on hand */
+/** items a counter can sell, with price, tax and what's on hand */
 export function posItems(d: ErpData, prof: Rec) {
   return recs(d, "item")
     .filter((i) => (prof.section === "all" || i.section === prof.section) && !i.disabled)

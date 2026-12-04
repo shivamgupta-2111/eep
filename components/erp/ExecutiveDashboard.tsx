@@ -87,14 +87,14 @@ export default function ExecutiveDashboard() {
           hint={`${v.stock.low} items at re-order level`}
         />
         <StatCard
-          label="Customers owe us"
+          label="Accounts receivable"
           value={fmtMoney(v.acc.receivable)}
           hint={`${fmtMoney(v.sales.overdue)} older than 30 days`}
           tone={v.sales.overdue > 0 ? "warn" : "default"}
         />
-        <StatCard label="We owe suppliers" value={fmtMoney(v.acc.payable)} />
+        <StatCard label="Accounts payable" value={fmtMoney(v.acc.payable)} />
         <StatCard
-          label={v.acc.gstPayable >= 0 ? "GST/HST payable" : "GST/HST refund"}
+          label={v.acc.gstPayable >= 0 ? "Tax payable" : "Tax refund"}
           value={fmtMoney(Math.abs(v.acc.gstPayable))}
         />
         <StatCard
@@ -171,10 +171,10 @@ export default function ExecutiveDashboard() {
             data={topSlices(v.top.map((t) => ({ label: String(t.name), value: Number(t.value) })))}
           />
         </Card>
-        <Card title="Money owed to us, by age">
+        <Card title="Receivables ageing">
           <DonutChart
             money
-            centerLabel="Owed to us"
+            centerLabel="Receivable"
             onSelect={() => router.push(`${base}/report/accounts-receivable`)}
             data={(v.ar.chart!.data! as Record<string, unknown>[]).map((r, i) => ({
               label: String(r.bucket),
@@ -277,15 +277,15 @@ function CashOutlook() {
             <p className="text-xs font-semibold uppercase tracking-wider text-violet-500">{label}</p>
             <div className="mt-2 grid grid-cols-3 gap-3">
               <div>
-                <p className="text-xs text-slate-500">Coming in</p>
+                <p className="text-xs text-slate-500">Cash inflows</p>
                 <p className="text-lg font-semibold tabular-nums text-teal-700">{fmtMoney(t.cashIn)}</p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">Going out</p>
+                <p className="text-xs text-slate-500">Cash outflows</p>
                 <p className="text-lg font-semibold tabular-nums text-rose-600">{fmtMoney(t.cashOut)}</p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">Cash at the end</p>
+                <p className="text-xs text-slate-500">Closing balance</p>
                 <p className="text-lg font-semibold tabular-nums text-slate-900">
                   {fmtMoney(f.cashNow + t.net)}
                 </p>

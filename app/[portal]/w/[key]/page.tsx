@@ -49,7 +49,7 @@ export default function WorkspacePage() {
           value: bills.length,
           hint: fmtMoney(bills.reduce((s, b) => s + b.roundedTotal, 0)),
         },
-        { label: "Customers owe us", value: fmtMoney(c.reduce((s, r) => s + r.due, 0)) },
+        { label: "Accounts receivable", value: fmtMoney(c.reduce((s, r) => s + r.due, 0)) },
         { label: "Overdue", value: fmtMoney(c.reduce((s, r) => s + r.overdue, 0)), tone: "danger" },
       ];
     }
@@ -90,8 +90,8 @@ export default function WorkspacePage() {
       const a = accountingKpis(data);
       return [
         { label: "Cash and bank", value: fmtMoney(a.cash) },
-        { label: "Receivable", value: fmtMoney(a.receivable), hint: "Customers owe us" },
-        { label: "Payable", value: fmtMoney(a.payable), hint: "We owe suppliers", tone: "warn" },
+        { label: "Receivable", value: fmtMoney(a.receivable), hint: "Accounts receivable" },
+        { label: "Payable", value: fmtMoney(a.payable), hint: "Accounts payable", tone: "warn" },
         {
           label: "Net profit this year",
           value: fmtMoney(a.netProfit),

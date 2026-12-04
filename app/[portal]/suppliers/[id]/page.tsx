@@ -92,7 +92,7 @@ export default function SupplierDetail() {
             </p>
             <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
               <div>
-                <dt className="text-xs text-slate-500">GST/HST No.</dt>
+                <dt className="text-xs text-slate-500">Tax Registration No.</dt>
                 <dd className="font-mono text-xs">{sup.gstin}</dd>
               </div>
               <div>
@@ -105,7 +105,7 @@ export default function SupplierDetail() {
         </Card>
         <div className="grid grid-cols-2 gap-4 lg:col-span-2">
           <StatCard
-            label="Money owed"
+            label="Amount payable"
             value={fmtMoney(st.owed)}
             tone={st.owed ? "warn" : "good"}
             hint={`${unpaid.length} unpaid bills`}

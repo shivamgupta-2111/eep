@@ -54,13 +54,13 @@ export const MODULES: ModuleDef[] = [
     key: "accounting",
     label: "Accounting",
     color: "#1e40af",
-    blurb: "Invoices, payments, journal entries, banking, GST and budgets",
+    blurb: "Invoices, payments, journal entries, banking, tax and budgets",
     groups: [
       {
         title: "Entries & setup",
         links: [
           hub("Invoices & payments", [doc("sales-invoice"), doc("payment-entry"), doc("journal-entry")]),
-          hub("Banking & GST", [
+          hub("Banking & tax", [
             page("Bank Reconciliation", "banking", ["admin"]),
             doc("bank-account"),
             doc("bank-transaction"),

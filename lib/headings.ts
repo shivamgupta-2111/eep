@@ -116,7 +116,7 @@ export const HEADINGS: Record<string, string> = {
   "Gross margin": "Gross Margin %",
   Share: "Share %",
   Tax: "Tax Amount",
-  "GST %": "GST Rate %",
+  "Tax %": "Tax Rate %",
   "Max disc %": "Max Discount %",
   Payment: "Payment Mode",
   "Payment mode": "Payment Mode",

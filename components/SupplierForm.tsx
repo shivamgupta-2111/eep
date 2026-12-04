@@ -41,7 +41,7 @@ export function SupplierForm({ initial, onSave }: { initial: Supplier; onSave: (
           onChange={(e) => set("email", e.target.value)}
         />
       </Field>
-      <Field label="GST/HST No.">
+      <Field label="Tax Registration No.">
         <input className="input" value={f.gstin} onChange={(e) => set("gstin", e.target.value)} />
       </Field>
       <div className="sm:col-span-2">

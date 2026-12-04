@@ -65,7 +65,7 @@ export default function StockAgeingPage() {
       </div>
 
       <div className="max-w-3xl">
-        <Card title="Stock value by age" subtitle="Value at cost, split by how long it has been with us">
+        <Card title="Stock value by age" subtitle="Value at cost, by age of stock">
           <DonutChart
             money
             side

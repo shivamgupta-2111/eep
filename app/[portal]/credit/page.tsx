@@ -49,12 +49,12 @@ export default function CreditPage() {
     <div className="space-y-8">
       <PageHeader
         title="Credit control"
-        subtitle="Who owes us, against their credit limit. A sales invoice that would take a customer past their limit is stopped until they pay or the limit is raised."
+        subtitle="Customer balances against their credit limits. A sales invoice that would take a customer past their limit is stopped until they pay or the limit is raised."
       />
 
       <div className="grid grid-cols-2 gap-6 lg:grid-cols-4">
         <StatCard
-          label="Customers owe us"
+          label="Accounts receivable"
           value={fmtMoney(total)}
           hint={`${due.length} customers with dues`}
         />

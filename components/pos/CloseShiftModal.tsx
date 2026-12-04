@@ -53,7 +53,7 @@ export default function CloseShiftModal({
           ["Bills", String(s.bills)],
           ["Returns", s.returnBills ? `${s.returnBills} · ${rs(s.returns)}` : "0"],
           ["Net takings", rs(s.total)],
-          ["GST in it", rs(s.tax)],
+          ["Tax included", rs(s.tax)],
         ].map(([l, v]) => (
           <div key={l} className="rounded-lg bg-slate-50 p-3">
             <p className="text-xs text-slate-500">{l}</p>
@@ -155,7 +155,7 @@ export function ZReport({ d, closing }: { d: ErpData; closing: Rec }) {
         ["Returns", s.returnBills],
         ["Items sold", s.qty],
         ["Taxable", rs(s.net)],
-        ["GST", rs(s.tax)],
+        ["Tax", rs(s.tax)],
         ["Net takings", rs(s.total)],
       ].map(([l, v]) => (
         <div key={String(l)} className="flex justify-between">

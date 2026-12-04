@@ -116,7 +116,7 @@ export default function StoreAccounts() {
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Cash in the store" value={fmtMoney(cash)} hint="Cash takings not yet banked" />
-        <StatCard label="Sales" value={fmtMoney(pl.sales)} hint={`Without GST, ${p.label}`} />
+        <StatCard label="Sales" value={fmtMoney(pl.sales)} hint={`Excluding tax, ${p.label}`} />
         <StatCard label="Expenses" value={fmtMoney(pl.totalExpenses)} hint={p.label} />
         <StatCard
           label="Net profit"
@@ -132,7 +132,7 @@ export default function StoreAccounts() {
           <p className="mb-3 text-xs text-slate-500">
             {st.storeName}, {p.label}
           </p>
-          {line("Sales (without GST)", pl.sales)}
+          {line("Net sales (excluding tax)", pl.sales)}
           {line("Cost of the goods sold", pl.cogs, { minus: true })}
           {line("Gross profit", pl.gross, { bold: true })}
           <p className="pt-1 text-right text-xs text-slate-500">
